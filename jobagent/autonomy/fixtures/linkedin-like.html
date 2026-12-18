@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>LinkedIn</title></head>
+<body>
+  <h1>Senior Manufacturing Automation Engineer</h1>
+  <div id="job">Acme Robotics is hiring.</div>
+  <button aria-label="Easy Apply to Senior Manufacturing Automation Engineer" onclick="window.applyStage='dialog'">Easy Apply</button>
+  <div id="dialog" style="display:none">
+    <form id="form">
+      <input name="firstName" placeholder="First name"/>
+      <input type="email" name="email" placeholder="email"/>
+      <input type="tel" name="phone" placeholder="phone"/>
+      <input type="file" name="resume"/>
+      <button type="button" id="nextBtn">Next</button>
+      <button type="submit" id="submitBtn" style="display:none">Submit application</button>
+    </form>
+  </div>
+  <script>
+    document.querySelector('[aria-label*="Easy Apply"]').onclick = function(){
+      document.getElementById('dialog').style.display='block';
+    };
+    document.getElementById('nextBtn').onclick = function(){
+      document.getElementById('nextBtn').style.display='none';
+      document.getElementById('submitBtn').style.display='inline';
+    };
+    document.getElementById('form').addEventListener('submit', function(e){
+      e.preventDefault();
+      var p=document.createElement('p'); p.id='ok';
+      p.textContent='your application was sent. You have applied to the position.';
+      document.body.appendChild(p);
+    });
+  </script>
+</body></html>

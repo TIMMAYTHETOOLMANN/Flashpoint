@@ -1,0 +1,12 @@
+{
+  "job_url": "http://127.0.0.1:8866/linkedin-like.html",
+  "name": "Timothy Roessel",
+  "email": "timothyroessel@gmail.com",
+  "phone": "(503) 484-0864",
+  "resume_path": "C:/Users/timot/OneDrive/Documents/Desktop/job/Timothy_Roessel_Resume.pdf",
+  "company": "Acme Robotics",
+  "title": "Senior Manufacturing Automation Engineer",
+  "mode": "auto",
+  "strategy": "linkedin",
+  "pacing": { "site_cooldown_s": 0, "jitter_ms": 0, "timeout_s": 120 }
+}

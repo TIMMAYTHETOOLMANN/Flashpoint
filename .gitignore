@@ -1,0 +1,79 @@
+# Rust build artifacts
+target/
+**/target/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node.js
+node_modules/
+.next/
+*.tsbuildinfo
+
+# Compiled artifacts
+*.pdb
+*.rlib
+*.rmeta
+*.exe
+*.dll
+*.dll.exp
+*.dll.lib
+*.o
+*.a
+*.so
+*.dylib
+
+# Logs
+*.log
+
+# Environment files (secrets)
+.env
+.env.local
+.env.test
+
+# Archives
+*.zip
+
+# Git fix backups (never commit these)
+.git_backup_*/
+*.bundle
+
+# Repo-fix helpers (local only, never pushed)
+_FIX_NOW.bat
+_FIX_INSTRUCTIONS.md
+_fix_*.ps1
+_fix_*.py
+_fix_*.txt
+_git_*.py
+_git_*.txt
+_truth_probe*.txt
+
+# IDE
+.idea/
+.vscode/
+
+# Repo portfolio reference material (full project clones, zips, PDFs - never push these)
+04_PROJECTS/Repo Portfolio References/
+
+# Root-level probe/verify scripts (local only, never pushed)
+/_*.py
+/_*.ps1
+/_probe_*.txt
+
+jobagent/state/email.json
+
+.cache/
+*.tar.gz
+.internal_resume_*.html
+ats_research/*.html
+jobagent/state/chrome_cdp_profile/
+jobagent/state/_backup_*/
+jobagent/state/vault.enc
+jobagent/state/flashpoint.db
+jobagent/state/flashpoint.db-wal
+jobagent/state/flashpoint.db-shm
+jobagent/state/*.jpg
+.explyt/

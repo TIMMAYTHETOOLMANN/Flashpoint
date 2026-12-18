@@ -1,0 +1,34 @@
+{
+  "name": "flashpoint",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TIMMAYTHETOOLMANN/Flashpoint.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/TIMMAYTHETOOLMANN/Flashpoint/issues"
+  },
+  "homepage": "https://github.com/TIMMAYTHETOOLMANN/Flashpoint#readme",
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "@tailwindcss/cli": "^4.3.5",
+    "better-sqlite3": "^13.2.0",
+    "tailwindcss": "^4.3.5",
+    "ws": "^8.23.0"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

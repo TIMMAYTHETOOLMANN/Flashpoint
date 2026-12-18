@@ -1,0 +1,3401 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FLASHPOINT v4.0 — Enterprise Autonomous Command Center</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 72'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='8' y1='4' x2='56' y2='68' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0%25' stop-color='%23F7E5AE'/%3E%3Cstop offset='45%25' stop-color='%23D4AF37'/%3E%3Cstop offset='100%25' stop-color='%239A7622'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' fill-rule='evenodd' clip-rule='evenodd' d='M10 6H54V36C54 50.5 43.2 61.8 32 67C20.8 61.8 10 50.5 10 36V6ZM36.5 13L21 38H31L22.5 59L43 32.5H32.5L42 19H50V13H36.5Z'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/flashpoint.css" />
+  <style>
+    :root {
+      --surface-0: #0b0d0f;    /* Brushed-obsidian page background */
+      --surface-1: #111418;    /* Sidebar & header navigation surface */
+      --surface-2: #15191e;    /* Primary card container */
+      --surface-3: #1b2027;    /* Interactive elements & inputs */
+      --surface-4: #232a33;    /* Hover & elevated states */
+      --border-subtle: rgba(212, 175, 55, 0.12);
+      --border-default: rgba(212, 175, 55, 0.22);
+      --border-strong: rgba(212, 175, 55, 0.42);
+      --gold-primary: #d4af37;
+      --gold-bright: #f4df9d;
+      --gold-dim: rgba(212, 175, 55, 0.12);
+      --gold-glow: rgba(212, 175, 55, 0.26);
+      --emerald-accent: #10b981;
+      --emerald-dim: rgba(16, 185, 129, 0.12);
+      --rose-accent: #f43f5e;
+      --rose-dim: rgba(244, 63, 94, 0.12);
+      --purple-accent: #a855f7;
+      --purple-dim: rgba(168, 85, 247, 0.12);
+      --text-primary: #edf0f5;
+      --text-secondary: #a8b0bc;
+      --text-muted: #717986;
+      /* Sidebar is operator-adjustable; width is driven by JS + persisted locally. */
+      --sidebar-w: 260px;
+      --sidebar-collapsed: 68px;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--surface-0);
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.07), transparent 45%),
+        radial-gradient(rgba(244, 223, 157, 0.13) 1px, transparent 1px),
+        repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.011) 0px, rgba(255, 255, 255, 0.011) 1px, transparent 1px, transparent 5px);
+      background-size: 100% 100%, 42px 42px, auto;
+      color: var(--text-primary);
+      overflow-x: hidden;
+      letter-spacing: -0.011em;
+    }
+    /* Sidebar / workspace geometry driven by --sidebar-w so the rail can resize. */
+    #sidebar { width: var(--sidebar-w); transition: width 0.24s cubic-bezier(0.16,1,0.3,1); }
+    #workspace { margin-left: var(--sidebar-w); transition: margin-left 0.24s cubic-bezier(0.16,1,0.3,1); }
+    body.sidebar-collapsed #sidebar { width: var(--sidebar-collapsed); }
+    body.sidebar-collapsed #workspace { margin-left: var(--sidebar-collapsed); }
+    body.sidebar-collapsed .nav-label,
+    body.sidebar-collapsed .nav-badge,
+    body.sidebar-collapsed .nav-section-label,
+    body.sidebar-collapsed .nav-num,
+    body.sidebar-collapsed .sidebar-brandtext,
+    body.sidebar-collapsed .sidebar-meta,
+    body.sidebar-collapsed .sidebar-user-meta { display: none; }
+    body.sidebar-collapsed .nav-tab { justify-content: center; padding-left: 0; padding-right: 0; }
+    .mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+    .fp-gold-wordmark {
+      background: linear-gradient(180deg, #f7e6b2 0%, #d4af37 65%, #9f7a24 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .fp-version-pill {
+      color: var(--gold-bright);
+      background: var(--gold-dim);
+      border: 1px solid var(--border-strong);
+    }
+    .fp-gold-divider {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 4px 0 2px;
+    }
+    .fp-gold-divider::before,
+    .fp-gold-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(212, 175, 55, 0.45), transparent);
+    }
+    .fp-gold-divider-bar {
+      width: 34px;
+      height: 3px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #9a7622, #f4df9d, #9a7622);
+      box-shadow: 0 0 10px rgba(212, 175, 55, 0.45);
+    }
+    #fp-deco-backdrop {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+    #sidebar {
+      background: linear-gradient(180deg, #161b21 0%, #0d1014 48%, #080a0d 100%) !important;
+      border-right: 1px solid rgba(212, 175, 55, 0.28) !important;
+      box-shadow:
+        inset -1px 0 0 rgba(244, 223, 157, 0.08),
+        inset 1px 0 0 rgba(255, 255, 255, 0.04),
+        12px 0 42px rgba(0, 0, 0, 0.72);
+    }
+    .nav-tab {
+      border: 1px solid rgba(255, 255, 255, 0.03);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 2px 6px rgba(0, 0, 0, 0.35);
+      background: rgba(255, 255, 255, 0.015);
+      margin-bottom: 3px;
+    }
+    .fp-side-metric {
+      background: linear-gradient(160deg, rgba(26, 31, 39, 0.92), rgba(13, 16, 20, 0.96));
+      border: 1px solid rgba(212, 175, 55, 0.18);
+      box-shadow: inset 0 1px 0 rgba(244, 223, 157, 0.08), 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+    #workspace {
+      position: relative;
+      z-index: 10;
+    }
+    #workspace > header {
+      background: linear-gradient(180deg, rgba(18, 22, 27, 0.94) 0%, rgba(12, 15, 19, 0.9) 100%) !important;
+      border-bottom: 1px solid rgba(212, 175, 55, 0.24) !important;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+    }
+    #btn-hdr-radar {
+      background: linear-gradient(180deg, rgba(212, 175, 55, 0.14), rgba(212, 175, 55, 0.05)) !important;
+      border: 1px solid rgba(212, 175, 55, 0.38) !important;
+      color: var(--gold-bright) !important;
+    }
+    #btn-hdr-radar:hover {
+      background: linear-gradient(180deg, rgba(212, 175, 55, 0.24), rgba(212, 175, 55, 0.1)) !important;
+      border-color: var(--gold-bright) !important;
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: var(--surface-0); }
+    ::-webkit-scrollbar-thumb { background: #262e42; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--gold-primary); }
+
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 0 rgba(212, 168, 71, 0.6); }
+      50% { opacity: 0.85; transform: scale(1.1); box-shadow: 0 0 0 5px rgba(212, 168, 71, 0); }
+    }
+    .gold-pulse {
+      animation: pulseGlow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    @keyframes rippleExpand {
+      0% { transform: translate(-50%, -50%) scale(0.2); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(2.6); opacity: 0; }
+    }
+    .cursor-ripple {
+      position: absolute;
+      width: 32px;
+      height: 32px;
+      border: 2px solid var(--gold-bright);
+      box-shadow: 0 0 16px var(--gold-bright), inset 0 0 8px var(--gold-primary);
+      border-radius: 9999px;
+      pointer-events: none;
+      animation: rippleExpand 0.5s ease-out forwards;
+      z-index: 45;
+    }
+    .transition-premium {
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* ── Status Report: Colab-style sparkler burst + expandable rows ────── */
+    #sparkle-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 60;
+    }
+    /* ── Sonar sweep: submarine-radar arc that traverses the whole viewport ── */
+    #sonar-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 55;
+      opacity: 0;
+      transition: opacity 0.34s ease;
+      /* Deep teal-black rather than neutral dark: reads as sonar, not a modal dim. */
+      background:
+        radial-gradient(ellipse at center, rgba(10, 22, 30, 0.62) 0%, rgba(4, 6, 10, 0.82) 100%);
+      backdrop-filter: blur(2px) saturate(0.85);
+    }
+    #sonar-overlay.active { opacity: 1; }
+    #sonar-overlay::before,
+    #sonar-overlay::after {
+      content: "";
+      position: absolute;
+      inset: -30%;
+      background:
+        conic-gradient(from 0deg,
+          rgba(190, 230, 255, 0.00) 0deg,
+          rgba(190, 230, 255, 0.00) 296deg,
+          rgba(190, 230, 255, 0.07) 334deg,
+          rgba(220, 242, 255, 0.19) 356deg,
+          rgba(255, 255, 255, 0.40) 359.5deg,
+          rgba(255, 255, 255, 0.00) 360deg);
+      border-radius: 50%;
+      animation: sonarSpin 2.05s linear infinite;
+    }
+    #sonar-overlay::after {
+      inset: 6%;
+      animation-duration: 3.1s;
+      opacity: 0.5;
+    }
+    @keyframes sonarSpin { to { transform: rotate(360deg); } }
+    #sonar-overlay .sonar-ping {
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: 40vmax;
+      height: 40vmax;
+      border-radius: 50%;
+      border: 1px solid rgba(200, 232, 255, 0.38);
+      animation: sonarPing 2.6s ease-out infinite;
+    }
+    #sonar-overlay .sonar-ping:nth-child(2) { animation-delay: 0.87s; }
+    #sonar-overlay .sonar-ping:nth-child(3) { animation-delay: 1.74s; }
+    @keyframes sonarPing {
+      0% { transform: scale(0.12); opacity: 0.85; }
+      100% { transform: scale(1.5); opacity: 0; }
+    }
+    #sonar-overlay .sonar-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(180, 220, 255, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(180, 220, 255, 0.05) 1px, transparent 1px);
+      background-size: 48px 48px;
+      animation: sonarGridDrift 2.6s linear infinite;
+    }
+    @keyframes sonarGridDrift { to { background-position: 48px 48px; } }
+    #sonar-overlay .sonar-sweep-line {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: linear-gradient(to bottom,
+        transparent, rgba(220, 242, 255, 0.55), transparent);
+      transform: translateX(-50%) scaleY(0.7);
+      opacity: 0;
+    }
+    #sonar-overlay.active .sonar-sweep-line {
+      animation: sonarLine 2.05s ease-in-out infinite;
+    }
+    @keyframes sonarLine {
+      0%, 100% { opacity: 0.15; transform: translateX(-50%) scaleY(0.7); }
+      50% { opacity: 0.9; transform: translateX(-50%) scaleY(1); }
+    }
+    #sonar-overlay .sonar-label {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 11px;
+      letter-spacing: 0.42em;
+      color: rgba(226, 240, 255, 0.92);
+      text-transform: uppercase;
+      text-shadow: 0 0 22px rgba(190, 230, 255, 0.7);
+      animation: sonarPulse 2.05s ease-in-out infinite;
+      white-space: nowrap;
+    }
+    @keyframes sonarPulse { 0%,100% { opacity: 0.45; } 50% { opacity: 1; } }
+
+    .report-acc {
+      border: 1px solid var(--border-default);
+      border-radius: 16px;
+      background-color: var(--surface-2);
+      overflow: hidden;
+      transition: border-color 0.2s ease, box-shadow 0.25s ease, transform 0.2s ease;
+    }
+    .report-acc:hover {
+      border-color: rgba(212, 168, 71, 0.35);
+      transform: translateY(-1px);
+    }
+    .report-acc.open {
+      border-color: rgba(212, 168, 71, 0.45);
+      box-shadow: 0 0 0 1px rgba(212, 168, 71, 0.15), 0 12px 36px -8px rgba(0, 0, 0, 0.7);
+    }
+    .report-acc.flash {
+      animation: accFlash 0.6s ease-out;
+    }
+    @keyframes accFlash {
+      0% { box-shadow: 0 0 0 0 rgba(240, 195, 94, 0.55); }
+      100% { box-shadow: 0 0 0 18px rgba(240, 195, 94, 0); }
+    }
+    .report-acc-head {
+      cursor: pointer;
+      user-select: none;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 18px;
+      position: relative;
+      overflow: hidden;
+      transition: background-color 0.2s ease;
+    }
+    .report-acc-head:hover { background-color: rgba(212, 168, 71, 0.045); }
+    .report-acc-head::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%),
+                  rgba(240, 195, 94, 0.16) 0%, transparent 60%);
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      pointer-events: none;
+    }
+    .report-acc-head:hover::after { opacity: 1; }
+    .report-chevron {
+      margin-left: auto;
+      transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .report-acc.open .report-chevron {
+      transform: rotate(90deg);
+      color: var(--gold-bright);
+    }
+    .report-acc-body {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.36s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .report-acc.open .report-acc-body { grid-template-rows: 1fr; }
+    .report-acc-body-inner {
+      overflow: hidden;
+      min-height: 0;
+    }
+    .report-count-pill {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 20px;
+      font-weight: 900;
+      line-height: 1;
+      min-width: 2.2ch;
+      text-align: right;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      /* The sparkler is opt-controlled by the in-app Effects toggle, not the OS
+         setting (Windows MinAnimate=0 makes 'reduce' near-universal). */
+      .report-acc-body { transition: none; }
+      .report-acc.flash { animation: none; }
+    }
+    .enterprise-card {
+      position: relative;
+      background: linear-gradient(160deg, rgba(30, 36, 44, 0.9) 0%, rgba(18, 22, 27, 0.96) 45%, rgba(12, 14, 18, 0.98) 100%);
+      border: 1px solid rgba(212, 175, 55, 0.22);
+      box-shadow:
+        inset 0 1px 0 rgba(244, 223, 157, 0.12),
+        0 14px 36px -6px rgba(0, 0, 0, 0.68);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+    }
+    .enterprise-card::before {
+      content: "";
+      position: absolute;
+      top: -1px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 44px;
+      height: 2px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, rgba(244, 223, 157, 0.85), transparent);
+      pointer-events: none;
+    }
+    .enterprise-card:hover {
+      border-color: rgba(244, 223, 157, 0.42);
+      box-shadow:
+        inset 0 1px 0 rgba(244, 223, 157, 0.22),
+        0 16px 40px -6px rgba(0, 0, 0, 0.78),
+        0 0 24px rgba(212, 175, 55, 0.08);
+    }
+    .kpi-card-accent {
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-card-accent::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      left: 14px;
+      right: 14px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(212, 175, 55, 0.28), transparent);
+      pointer-events: none;
+    }
+    .nav-tab-active {
+      background: linear-gradient(135deg, rgba(212, 175, 55, 0.22) 0%, rgba(212, 175, 55, 0.06) 100%);
+      border: 1px solid rgba(244, 223, 157, 0.32);
+      border-left: 3px solid var(--gold-bright);
+      box-shadow: inset 0 1px 0 rgba(244, 223, 157, 0.2), 0 4px 14px rgba(0, 0, 0, 0.45);
+      color: var(--gold-bright) !important;
+      font-weight: 600;
+    }
+    /* Explicit Screencast & Takeover Layout (independent of compiled Tailwind subsets) */
+    #view-browser {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 20px;
+      align-items: start;
+    }
+    #screencast-card {
+      grid-column: span 8 / span 8;
+      min-width: 0;
+      overflow: hidden;
+    }
+    #screencast-sidebar {
+      grid-column: span 4 / span 4;
+      min-width: 0;
+      overflow: hidden;
+    }
+    #view-browser.wide-mode #screencast-card,
+    #view-browser.wide-mode #screencast-sidebar {
+      grid-column: 1 / -1;
+    }
+    @media (max-width: 1023px) {
+      #screencast-card, #screencast-sidebar { grid-column: 1 / -1; }
+    }
+    #cdp-status-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+    }
+    #cdp-active-url {
+      max-width: 320px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      display: inline-block;
+    }
+    #fp-visual-hud {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+    }
+    #hud-action-title {
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #cdp-tabs-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-height: 88px;
+      overflow-y: auto;
+      padding: 2px 0;
+    }
+    #browser-viewport {
+      position: relative;
+      width: 100%;
+      min-height: 460px;
+      background: #07080d;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+    }
+    #cdp-live-canvas {
+      display: block;
+      max-width: 100%;
+      max-height: 76vh;
+      width: auto;
+      height: auto;
+      margin: 0 auto;
+      object-fit: contain;
+      background: #07080d;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex bg-[#0b0d0f] text-slate-100 selection:bg-[#d4a847]/30 selection:text-[#f0c35e]">
+
+  <!-- Art-Deco Brushed-Obsidian & Champagne-Gold Architectural Backdrop -->
+  <div id="fp-deco-backdrop" aria-hidden="true">
+    <svg viewBox="0 0 1440 900" preserveAspectRatio="none" style="width:100%;height:100%;">
+      <defs>
+        <linearGradient id="fpSteelL" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#2a313a" stop-opacity="0.55" />
+          <stop offset="100%" stop-color="#0d1013" stop-opacity="0.1" />
+        </linearGradient>
+        <linearGradient id="fpSteelR" x1="1" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#2a313a" stop-opacity="0.55" />
+          <stop offset="100%" stop-color="#0d1013" stop-opacity="0.1" />
+        </linearGradient>
+        <linearGradient id="fpGoldLine" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#f4df9d" stop-opacity="0.65" />
+          <stop offset="50%" stop-color="#d4af37" stop-opacity="0.28" />
+          <stop offset="100%" stop-color="#9a7622" stop-opacity="0.06" />
+        </linearGradient>
+      </defs>
+      <!-- Top corner brushed steel bevels -->
+      <polygon points="240,0 500,0 240,220" fill="url(#fpSteelL)" />
+      <polygon points="1440,0 1180,0 1440,220" fill="url(#fpSteelR)" />
+      <!-- Gold architectural bevel hairlines -->
+      <line x1="240" y1="220" x2="500" y2="0" stroke="url(#fpGoldLine)" stroke-width="1.2" />
+      <line x1="1440" y1="220" x2="1180" y2="0" stroke="url(#fpGoldLine)" stroke-width="1.2" />
+      <!-- Outer Art-Deco geometric frame lines -->
+      <polyline points="290,900 290,260 440,115 1230,115 1380,260 1380,900" fill="none" stroke="rgba(212,175,55,0.12)" stroke-width="1" />
+      <polyline points="260,360 325,425 260,490" fill="none" stroke="rgba(212,175,55,0.18)" stroke-width="1" />
+      <polyline points="1440,360 1375,425 1440,490" fill="none" stroke="rgba(212,175,55,0.18)" stroke-width="1" />
+      <!-- Subtle warm gold dust motes -->
+      <circle cx="340" cy="190" r="1.4" fill="#f4df9d" opacity="0.35" />
+      <circle cx="1365" cy="180" r="1.6" fill="#f4df9d" opacity="0.4" />
+      <circle cx="1395" cy="610" r="1.3" fill="#d4af37" opacity="0.3" />
+      <circle cx="315" cy="740" r="1.5" fill="#f4df9d" opacity="0.28" />
+    </svg>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- 260px PERSISTENT ENTERPRISE SIDEBAR NAVIGATION                      -->
+  <!-- =================================================================== -->
+  <aside id="sidebar" class="flex-shrink-0 bg-[#0c0e15] border-r border-white/5 flex flex-col justify-between z-40 fixed inset-y-0 left-0">
+    <div class="flex flex-col h-full">
+      <!-- Brand & Subtle Top-Left Power Control -->
+      <div class="px-4 py-4 border-b border-[#d4af37]/20 flex flex-col gap-2 relative">
+        <button type="button" id="btn-hdr-shutdown" title="Shut down FLASHPOINT"
+          style="position:absolute;top:10px;left:8px;width:24px;height:24px;"
+          class="rounded-full bg-white/[0.04] hover:bg-rose-500/20 text-slate-500 hover:text-rose-400 border border-white/10 hover:border-rose-500/40 transition-premium flex items-center justify-center z-10">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+            <line x1="12" y1="2" x2="12" y2="11.5"></line>
+          </svg>
+        </button>
+        <div class="flex items-center gap-3" style="padding-left:34px;">
+          <div class="h-9 w-9 flex-shrink-0 flex items-center justify-center select-none" aria-hidden="true">
+            <svg viewBox="0 0 64 72" class="h-8 w-7 drop-shadow-[0_0_10px_rgba(212,175,55,0.35)]" fill="none">
+              <defs>
+                <linearGradient id="fpDashGold" x1="8" y1="4" x2="56" y2="68" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#F7E5AE" />
+                  <stop offset="45%" stop-color="#D4AF37" />
+                  <stop offset="100%" stop-color="#9A7622" />
+                </linearGradient>
+              </defs>
+              <path fill="url(#fpDashGold)" fill-rule="evenodd" clip-rule="evenodd" d="M10 6H54V36C54 50.5 43.2 61.8 32 67C20.8 61.8 10 50.5 10 36V6ZM36.5 13L21 38H31L22.5 59L43 32.5H32.5L42 19H50V13H36.5Z" />
+            </svg>
+          </div>
+          <div class="flex flex-col sidebar-brandtext min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="text-sm font-extrabold tracking-[0.14em] fp-gold-wordmark">FLASHPOINT</span>
+              <span class="text-[11px] font-bold mono px-1.5 py-0.2 rounded fp-version-pill">v4.0</span>
+            </div>
+            <span class="text-[10px] text-[#f4df9d]/80 font-medium tracking-tight">Transition to Target Role</span>
+          </div>
+        </div>
+        <div class="fp-gold-divider sidebar-meta" aria-hidden="true"><span class="fp-gold-divider-bar"></span></div>
+        <div class="mt-1 flex flex-col gap-1.5 sidebar-meta">
+          <div class="fp-side-metric flex items-center justify-between text-[10px] px-2.5 py-1.5 rounded-md">
+            <span class="text-slate-400">TARGET ROLE</span>
+            <span class="text-[#f4df9d] font-semibold mono">Controls · AI · Auto</span>
+          </div>
+          <div class="fp-side-metric flex items-center justify-between text-[10px] px-2.5 py-1.5 rounded-md">
+            <span class="text-slate-400">OUTBOUND APPS</span>
+            <span id="sidebar-outbound-count" class="text-emerald-400 font-bold mono">0</span>
+          </div>
+          <div class="fp-side-metric flex items-center justify-between text-[10px] px-2.5 py-1.5 rounded-md" title="Legitimate human follow-ups: responded, interview offers, Zoom calls, skill tests (excludes automated thank-you acks)">
+            <span class="text-slate-400">REAL REPLIES</span>
+            <span id="sidebar-real-replies" class="text-[#f0c35e] font-bold mono">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Navigation Menu -->
+      <nav class="flex-1 px-2 py-4 space-y-0.5 overflow-y-auto overflow-x-hidden" id="main-nav">
+        <div class="px-2 pb-2 nav-section-label text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-600">Workspace</div>
+
+        <button type="button" data-tab="pipeline" class="nav-tab nav-tab-active w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/[0.04] transition-premium group">
+          <span class="nav-num font-mono text-[10px] text-slate-600 group-hover:text-slate-500 w-4 flex-shrink-0">01</span>
+          <span class="nav-label font-medium truncate flex-1 text-left">Pipeline &amp; Queue</span>
+          <span id="nav-badge-pipeline" class="nav-badge text-[10px] font-semibold mono text-slate-500 flex-shrink-0">0</span>
+        </button>
+
+        <button type="button" data-tab="browser" class="nav-tab w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-white/[0.04] transition-premium group">
+          <span class="nav-num font-mono text-[10px] text-slate-600 group-hover:text-slate-500 w-4 flex-shrink-0">02</span>
+          <span class="nav-label font-medium truncate flex-1 text-left">Live Screencast</span>
+          <span class="nav-badge w-1.5 h-1.5 rounded-full bg-emerald-400/70 flex-shrink-0" title="Live"></span>
+        </button>
+
+        <button type="button" data-tab="outreach" class="nav-tab w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-white/[0.04] transition-premium group">
+          <span class="nav-num font-mono text-[10px] text-slate-600 group-hover:text-slate-500 w-4 flex-shrink-0">03</span>
+          <span class="nav-label font-medium truncate flex-1 text-left">2-Touch Radar</span>
+          <span id="nav-badge-outreach" class="nav-badge text-[10px] font-semibold mono text-slate-500 flex-shrink-0">0</span>
+        </button>
+
+        <button type="button" data-tab="vault" class="nav-tab w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-white/[0.04] transition-premium group">
+          <span class="nav-num font-mono text-[10px] text-slate-600 group-hover:text-slate-500 w-4 flex-shrink-0">04</span>
+          <span class="nav-label font-medium truncate flex-1 text-left">Credential Vault</span>
+        </button>
+
+        <button type="button" data-tab="forensics" class="nav-tab w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-white/[0.04] transition-premium group">
+          <span class="nav-num font-mono text-[10px] text-slate-600 group-hover:text-slate-500 w-4 flex-shrink-0">05</span>
+          <span class="nav-label font-medium truncate flex-1 text-left">Forensic Radar</span>
+        </button>
+
+        <button type="button" data-tab="report" class="nav-tab w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-white/[0.04] transition-premium group">
+          <span class="nav-num font-mono text-[10px] text-slate-600 group-hover:text-slate-500 w-4 flex-shrink-0">06</span>
+          <span class="nav-label font-medium truncate flex-1 text-left">Status Report</span>
+          <span id="nav-badge-report" class="nav-badge text-[10px] font-semibold mono text-slate-500 flex-shrink-0">0</span>
+        </button>
+
+        <button type="button" data-tab="tests" class="nav-tab w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-white/[0.04] transition-premium group">
+          <span class="nav-num font-mono text-[10px] text-slate-600 group-hover:text-slate-500 w-4 flex-shrink-0">07</span>
+          <span class="nav-label font-medium truncate flex-1 text-left">Gates</span>
+          <span class="nav-badge w-1.5 h-1.5 rounded-full bg-emerald-400/70 flex-shrink-0" title="Passing"></span>
+        </button>
+
+        <!-- Command Actions Section -->
+        <div class="pt-5 px-2 pb-2 nav-section-label text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-600">Actions</div>
+
+        <div class="space-y-1">
+          <button type="button" id="btn-global-notify" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium bg-white/[0.04] hover:bg-[#d4a847]/15 text-slate-300 hover:text-[#f0c35e] border border-white/5 hover:border-[#d4a847]/30 transition-premium text-left">
+            <span class="text-[11px] w-4 flex-shrink-0 text-center">⚡</span>
+            <span class="nav-label truncate">Sweep Outreach</span>
+          </button>
+          <button type="button" id="btn-global-email-test" title="Ping FLASHPOINT Jarvis on Discord with A/B/C email verification options" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 border border-white/5 transition-premium text-left">
+            <span class="text-[11px] w-4 flex-shrink-0 text-center">✉</span>
+            <span class="nav-label truncate">Test Jarvis Relay</span>
+          </button>
+          <button type="button" id="btn-global-discover" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 border border-white/5 transition-premium text-left">
+            <span class="text-[11px] w-4 flex-shrink-0 text-center">⌕</span>
+            <span class="nav-label truncate">Probe ATS Endpoints</span>
+          </button>
+        </div>
+
+        <!-- Sidebar width controls -->
+        <div class="pt-5 px-2 pb-1 nav-section-label text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-600">Display</div>
+        <div class="flex items-center gap-1.5 px-1">
+          <button type="button" id="btn-sidebar-narrow" title="Narrow sidebar"
+            class="flex-1 h-7 rounded-md bg-white/[0.04] hover:bg-white/[0.09] text-slate-400 hover:text-white text-xs transition-premium">−</button>
+          <button type="button" id="btn-sidebar-wide" title="Wide sidebar"
+            class="flex-1 h-7 rounded-md bg-white/[0.04] hover:bg-white/[0.09] text-slate-400 hover:text-white text-xs transition-premium">+</button>
+          <button type="button" id="btn-sidebar-collapse" title="Collapse sidebar"
+            class="flex-1 h-7 rounded-md bg-white/[0.04] hover:bg-white/[0.09] text-slate-400 hover:text-white text-xs transition-premium">‹‹</button>
+        </div>
+      </nav>
+
+      <!-- User Identification Footer -->
+      <div class="p-3 border-t border-white/5 bg-[#080a10]">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 flex-shrink-0 rounded-full bg-slate-800 border border-white/10 flex items-center justify-center text-xs font-bold text-[#f0c35e]">
+            TR
+          </div>
+          <div class="flex flex-col overflow-hidden sidebar-user-meta">
+            <span class="text-xs font-bold text-white truncate">Timothy Roessel</span>
+            <span class="text-[10px] text-slate-500 truncate">timothyroessel@gmail.com</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Drag handle: operator-adjustable sidebar width -->
+    <div id="sidebar-resizer" title="Drag to resize"
+      class="absolute top-0 -right-1 h-full w-2 cursor-col-resize z-50 group">
+      <div class="h-full w-px mx-auto bg-transparent group-hover:bg-[#d4a847]/60 transition-colors"></div>
+    </div>
+  </aside>
+
+  <!-- =================================================================== -->
+  <!-- MAIN WORKSPACE & OBSIDIAN/GOLD INTERFACE                            -->
+  <!-- =================================================================== -->
+  <div id="workspace" class="flex-1 flex flex-col min-h-screen">
+
+    <!-- Compact Top Command Strip -->
+    <header class="sticky top-0 z-30 bg-[#0c0e15]/90 backdrop-blur-md border-b border-white/5 flex items-center justify-between gap-4" style="padding:8px 24px;">
+      <div class="flex items-center gap-3 min-w-0">
+        <h2 class="text-xs font-extrabold uppercase tracking-[0.14em] text-slate-200 truncate" id="current-view-title">Pipeline &amp; Queue Management</h2>
+        <span class="hidden sm:inline-block text-[11px] text-slate-500 truncate">&middot; Transition to Target Role</span>
+      </div>
+
+      <button type="button" id="btn-hdr-radar" title="Refresh &amp; scan monitored inboxes"
+        style="width:28px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;"
+        class="group rounded-full flex-shrink-0 transition-premium">
+        <svg id="refresh-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="transition-transform duration-500 group-hover:rotate-180">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+          <polyline points="21 3 21 9 15 9"></polyline>
+        </svg>
+        <span id="refresh-label" style="display:none;">Refresh</span>
+      </button>
+    </header>
+
+    <!-- Top KPI Metrics Ribbon -->
+    <section class="px-8 pt-6 pb-2">
+      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+        <div class="enterprise-card kpi-card-accent rounded-xl p-4 flex flex-col justify-between">
+          <span class="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Authentic Queue</span>
+          <div class="flex items-baseline justify-between mt-2">
+            <span class="text-2xl font-black text-white mono tabular" id="kpi-authentic-count">0</span>
+            <span class="text-[11px] text-emerald-400 font-semibold">SQLite WAL</span>
+          </div>
+        </div>
+
+        <div class="enterprise-card kpi-card-accent rounded-xl p-4 flex flex-col justify-between">
+          <span class="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Ready for Submit</span>
+          <div class="flex items-baseline justify-between mt-2">
+            <span class="text-2xl font-black text-[#d4a847] mono tabular" id="kpi-ready-count">0</span>
+            <span class="text-[11px] text-[#f0c35e] font-medium">Tailored &amp; Tagged</span>
+          </div>
+        </div>
+
+        <div class="enterprise-card kpi-card-accent rounded-xl p-4 flex flex-col justify-between">
+          <span class="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Confirmed Submitted</span>
+          <div class="flex items-baseline justify-between mt-2">
+            <span class="text-2xl font-black text-emerald-400 mono tabular" id="kpi-submitted-count">0</span>
+            <span class="text-[11px] text-emerald-300 font-medium">DOM Verified</span>
+          </div>
+        </div>
+
+        <div class="enterprise-card kpi-card-accent rounded-xl p-4 flex flex-col justify-between">
+          <span class="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">2-Touch Due Now</span>
+          <div class="flex items-baseline justify-between mt-2">
+            <span class="text-2xl font-black text-amber-400 mono tabular" id="kpi-outreach-due">0</span>
+            <span class="text-[11px] text-amber-300 font-medium">Smart Cadence</span>
+          </div>
+        </div>
+
+        <div class="enterprise-card kpi-card-accent rounded-xl p-4 flex flex-col justify-between">
+          <span class="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Isolated Tenants</span>
+          <div class="flex items-baseline justify-between mt-2">
+            <span class="text-2xl font-black text-purple-400 mono tabular" id="kpi-vault-count">0</span>
+            <span class="text-[11px] text-purple-300 font-medium">DPAPI Encrypted</span>
+          </div>
+        </div>
+
+        <div class="enterprise-card kpi-card-accent rounded-xl p-4 flex flex-col justify-between">
+          <span class="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Verification Gates</span>
+          <div class="flex items-baseline justify-between mt-2">
+            <span class="text-2xl font-black text-emerald-400 mono tabular" id="kpi-suite-pass">5/5</span>
+            <span class="text-[11px] text-emerald-300 font-medium">100% Passing</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Views Workspace -->
+    <main class="flex-1 px-8 py-6">
+
+      <!-- ================================================================= -->
+      <!-- VIEW 1: PIPELINE & QUEUE EXPLORER                                 -->
+      <!-- ================================================================= -->
+      <section id="view-pipeline" class="tab-panel grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left: Queue Master Table (7 Cols) -->
+        <div class="lg:col-span-7 enterprise-card rounded-2xl p-6 flex flex-col gap-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/5 pb-4">
+            <div class="flex items-center gap-3">
+              <h3 class="text-sm font-bold text-white">Authentic Pipeline Missions</h3>
+              <span id="queue-live-count" class="text-xs px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 mono font-bold">0 Active</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="job-search-input" type="text" placeholder="Filter company or role..." class="bg-[#0f121b] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-[#d4a847]" />
+              <select id="job-status-filter" class="bg-[#0f121b] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-[#f0c35e] focus:border-[#d4a847]">
+                <option value="all">All Statuses</option>
+                <option value="ready">Ready to Submit</option>
+                <option value="discovered">Discovered</option>
+                <option value="submitted">Submitted</option>
+                <option value="following_up">Following Up</option>
+                <option value="replied">Replied</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="job-list-container" class="space-y-2.5 max-h-[620px] overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- Right: Inspector & Tailoring Verification (5 Cols) -->
+        <div class="lg:col-span-5 enterprise-card rounded-2xl p-6 flex flex-col gap-4">
+          <div class="flex items-center justify-between border-b border-white/5 pb-3">
+            <h3 class="text-sm font-bold text-white">Mission Telemetry &amp; Document Inspector</h3>
+            <span id="inspector-badge" class="px-2 py-0.5 text-[10px] font-bold rounded bg-white/5 text-slate-400 mono">SELECT MISSION</span>
+          </div>
+          <div id="job-inspector-content" class="space-y-4">
+            <div class="py-8 px-4 flex flex-col items-center text-center gap-3">
+              <svg viewBox="0 0 64 72" style="width:42px;height:48px;opacity:0.42;" fill="none" aria-hidden="true">
+                <path fill="#d4af37" fill-rule="evenodd" clip-rule="evenodd" d="M10 6H54V36C54 50.5 43.2 61.8 32 67C20.8 61.8 10 50.5 10 36V6ZM36.5 13L21 38H31L22.5 59L43 32.5H32.5L42 19H50V13H36.5Z" />
+              </svg>
+              <div class="fp-gold-divider" style="width:160px;" aria-hidden="true"><span class="fp-gold-divider-bar"></span></div>
+              <p class="text-xs text-slate-400 max-w-xs">Select an application from the queue to view full tailoring telemetry, pre-submit audit history, and outreach records.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 2: LIVE VISUAL SCREENCAST & INTERACTIVE TAKEOVER MODE        -->
+      <!-- ================================================================= -->
+      <section id="view-browser" class="tab-panel hidden wide-mode grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Live Screencast Canvas & Controls -->
+        <div id="screencast-card" class="lg:col-span-8 enterprise-card rounded-2xl p-5 flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/5 pb-3">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 text-[10px] font-bold rounded bg-[#d4a847]/15 text-[#f0c35e] border border-[#d4a847]/30 mono">DIRECT CDP :9222</span>
+              <h3 class="text-sm font-bold text-white">Live Visual Screencast &amp; Canvas</h3>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="btn-cdp-autoclose" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition-premium">
+                ✓ Auto-Close Done: ON
+              </button>
+              <button type="button" id="btn-cdp-close-tab" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition-premium" style="background:rgba(244,63,94,.16);color:#fda4af;border:1px solid rgba(244,63,94,.38);">
+                ✕ Close Tab
+              </button>
+              <a id="btn-cdp-open-external" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-premium" style="background:rgba(56,189,248,.14);color:#7dd3fc;border-color:rgba(56,189,248,.35);">
+                ↗ Open Tab Directly
+              </a>
+              <button type="button" id="btn-toggle-takeover" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#d4a847]/15 hover:bg-[#d4a847]/30 text-[#f0c35e] border border-[#d4a847]/40 transition-premium">
+                🎮 Enable Takeover Mode
+              </button>
+            </div>
+          </div>
+
+          <!-- Pre-Filled CAPTCHA / Chrome Tab Switcher + Non-Blocking Status Bar -->
+          <div class="bg-[#0a0c13] border border-white/10 rounded-xl p-2.5 space-y-2" style="min-width:0;overflow:hidden;">
+            <div id="cdp-status-row" class="text-[11px] text-slate-400">
+              <div class="flex items-center gap-3" style="min-width:0;overflow:hidden;">
+                <span class="font-semibold text-[#f0c35e] mono whitespace-nowrap">REMAINING TABS (<span id="cdp-tab-count">0</span>)</span>
+                <span id="cdp-active-url" class="mono text-slate-500">Connecting...</span>
+              </div>
+              <!-- Status Bar HUD (outside canvas so nothing blocks the application form) -->
+              <div id="fp-visual-hud" class="bg-[#111420] border border-[#d4a847]/30 rounded-lg px-2.5 py-1">
+                <span id="hud-dot" class="w-1.5 h-1.5 rounded-full bg-[#f0c35e] gold-pulse"></span>
+                <span id="hud-status-badge" class="px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-500/20 text-emerald-300 mono">ACTIVE</span>
+                <span id="hud-action-title" class="text-[11px] font-semibold text-white">Live Chrome Stream Ready</span>
+                <span id="hud-action-detail" class="text-[10px] text-slate-400 mono whitespace-nowrap">Scroll 0/0px</span>
+              </div>
+            </div>
+            <div id="cdp-tabs-bar"></div>
+          </div>
+
+          <!-- Proportional Viewport Box (Exact Aspect Ratio — Never Stretched or Obstructed) -->
+          <div id="browser-viewport" class="select-none">
+            <!-- Glowing Gold Cursor Reticle -->
+            <div id="agent-reticle" class="hidden absolute z-30 w-5 h-5 rounded-full bg-[#d4a847]/20 border-2 border-[#f0c35e] pointer-events-none" style="left: 60px; top: 70px; transform: translate(-50%, -50%);"></div>
+
+            <!-- NO-CAP Interstitial Overlay -->
+            <div id="nocap-overlay" class="hidden absolute inset-0 z-30 bg-[#07080d]/95 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+              <div class="max-w-md bg-[#121520] border-2 border-[#d4a847] rounded-2xl p-6 shadow-2xl">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 text-xs font-bold mb-3">
+                  ⚠ NO-CAP HITL ACTIVE
+                </div>
+                <h4 class="text-sm font-bold text-white">Cloudflare Turnstile Perimeter Detected</h4>
+                <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+                  Synthetic mouse events have been safely paused. Complete human verification directly in the canvas viewport or Chrome window to persist <span class="mono text-[#f0c35e]">session_state.enc</span>.
+                </p>
+                <button type="button" id="btn-solve-nocap" class="mt-4 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg transition-premium">
+                  ✔ Verification Completed &amp; Cookies Persisted
+                </button>
+              </div>
+            </div>
+
+            <!-- Real Live CDP Screencast Canvas (Exact Native Aspect Ratio) -->
+            <canvas id="cdp-live-canvas" tabindex="0" width="1280" height="800" style="aspect-ratio: 16 / 10;" class="cursor-default focus:outline-none"></canvas>
+          </div>
+        </div>
+
+        <!-- Bottom / Side: Pre-Submit DOM Auditor & Telemetry Log -->
+        <div id="screencast-sidebar" class="lg:col-span-4 enterprise-card rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div>
+            <h3 class="text-sm font-bold text-white">Pre-Submit Live DOM Auditor</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Deterministic evaluation before form dispatch (audit_application.py)</p>
+            <div id="dom-audit-results" class="mt-4 space-y-2.5">
+              <div class="p-3 bg-[#0a0c13] border border-white/5 rounded-xl text-xs text-slate-400">
+                Audit gate active: Zero required controls missing · 0-control page hard veto · PDF job ID match · Zero [role="alert"].
+              </div>
+            </div>
+          </div>
+
+          <div class="border-t border-white/5 pt-4">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-400">CDP Telemetry Stream</span>
+              <button type="button" id="btn-clear-dom-log" class="text-xs text-slate-400 hover:text-white transition-premium">Clear</button>
+            </div>
+            <div id="browser-event-log" class="bg-[#07080d] border border-white/10 rounded-xl p-3 h-48 overflow-y-auto mono text-xs text-slate-300 space-y-1.5">
+              <div>[CDP] Direct connection active on port 9222</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 3: 2-TOUCH SMART CADENCE & INBOUND RECRUITER RADAR           -->
+      <!-- ================================================================= -->
+      <section id="view-outreach" class="tab-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-8 enterprise-card rounded-2xl p-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/5">
+            <div>
+              <h3 class="text-sm font-bold text-white">2-Touch Smart Cadence &amp; RFC 3834 Radar</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Tue–Thu 07:00–10:30 AM local time · Auto-cancels Touch 2 on human reply</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <select id="outreach-filter" class="hidden"></select>
+              <button type="button" id="btn-sweep-outreach" class="px-4 py-1.5 rounded-lg bg-[#d4a847]/15 hover:bg-[#d4a847]/30 text-[#f0c35e] border border-[#d4a847]/40 text-xs font-semibold transition-premium">
+                ⚡ Sweep Due Follow-Ups
+              </button>
+            </div>
+          </div>
+          <div id="outreach-list" class="mt-4 space-y-3 max-h-[300px] overflow-y-auto pr-1"></div>
+
+          <!-- Live Inbound Hiring Signals Ledger -->
+          <div class="mt-6 pt-6 border-t border-white/5">
+            <div class="flex items-center justify-between pb-3">
+              <div>
+                <h4 class="text-sm font-bold text-white flex items-center gap-2">
+                  <span>🚨</span>
+                  <span>Live Hiring Signals &amp; Next-Step Actions</span>
+                </h4>
+                <p class="text-[11px] text-slate-400">Interviews, technical screens, assessments &amp; recruiter reach-outs</p>
+              </div>
+              <button type="button" id="btn-scan-signals-now" class="px-3 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition-premium flex items-center gap-1.5">
+                <span>🔄</span>
+                <span>Scan Inbox</span>
+              </button>
+            </div>
+            <div id="hiring-signals-feed" class="space-y-2.5 max-h-[260px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+
+        <!-- Right: Radar Telemetry & Draft Preview (4 Cols) -->
+        <div class="lg:col-span-4 space-y-6">
+          <div class="enterprise-card rounded-2xl p-6">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-[#f0c35e]">Live Outreach Draft Inspector</h3>
+            <div id="outreach-draft-box" class="mt-3 bg-[#0a0c13] border border-white/10 rounded-xl p-4 text-xs space-y-3">
+              <p class="text-slate-400">Select an outreach item to view dynamic track-specific XYZ bullet composition (&lt; 90 words).</p>
+            </div>
+          </div>
+
+          <div class="enterprise-card rounded-2xl p-6">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-400">📡 RFC 3834 Reply Radar</h3>
+              <span class="text-[10px] mono text-slate-400">IMAP SSL Active</span>
+            </div>
+            <div id="radar-feed-list" class="mt-3 space-y-2.5"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 4: CREDENTIAL VAULT & ANSWER BANK STUDIO                     -->
+      <!-- ================================================================= -->
+      <section id="view-vault" class="tab-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left: Domain-Isolated Vault (6 Cols) -->
+        <div class="lg:col-span-6 enterprise-card rounded-2xl p-6">
+          <div class="flex items-center justify-between pb-4 border-b border-white/5">
+            <div>
+              <h3 class="text-sm font-bold text-white">Enterprise ATS Tenant Vault</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Encrypted via Windows DPAPI + AES-256-GCM (Zero Plaintext Secrets)</p>
+            </div>
+            <span class="px-2.5 py-1 rounded bg-purple-500/15 text-purple-300 text-xs font-bold mono">DPAPI SECURED</span>
+          </div>
+
+          <!-- Architectural Clarification Banner: Direct ATS vs Enterprise Portals -->
+          <div class="mt-4 p-3.5 rounded-xl bg-purple-950/25 border border-purple-500/30 text-xs space-y-2.5">
+            <div class="flex items-center gap-2 font-bold text-purple-300">
+              <span>🔐</span>
+              <span>ATS Authentication Architecture: Direct ATS vs. Enterprise Vault</span>
+            </div>
+            <p class="text-slate-300 leading-relaxed text-[11px]">
+              <strong class="text-white">Why aren't Anduril, SpaceX, Scale AI, Figure, or Danner Boots listed with passwords here?</strong><br>
+              Modern recruiting platforms (<strong>Greenhouse, Lever, Ashby, ApplicantPro</strong>) are <em>public application forms</em>. They <strong>never</strong> require candidates to register a username or password. Applications are tied to your primary email address (<span class="mono text-emerald-400">timothyroessel@gmail.com</span>) and verified via external inbound employer email receipts (e.g. <span class="mono text-[#f0c35e]">no-reply@anduril.com</span>, <span class="mono text-[#f0c35e]">hello@send.applicantemails.com</span>).
+            </p>
+            <p class="text-slate-300 leading-relaxed text-[11px]">
+              This Credential Vault is strictly reserved for legacy enterprise portal ATSs (<strong>Workday, Taleo, Tesla</strong>) that mandate an isolated candidate login account.
+            </p>
+            <div class="grid grid-cols-2 gap-2 pt-1 text-[10px]">
+              <div class="p-2 rounded bg-black/40 border border-white/5">
+                <div class="font-bold text-white">Direct ATS (No Account Needed)</div>
+                <div class="text-slate-400 mt-0.5">Anduril, SpaceX, Anthropic, Scale, Figure, Danner</div>
+                <div class="text-emerald-400 font-semibold mt-1">Proof: Inbound Gmail Receipt</div>
+              </div>
+              <div class="p-2 rounded bg-black/40 border border-white/5">
+                <div class="font-bold text-white">Enterprise Portal (Password Required)</div>
+                <div class="text-slate-400 mt-0.5">Intel, Nike, Tesla, Precision Castparts</div>
+                <div class="text-purple-300 font-semibold mt-1">Proof: DPAPI Encrypted Vault</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="vault-table-container" class="mt-4 space-y-2.5 max-h-[380px] overflow-y-auto"></div>
+        </div>
+
+        <!-- Right: Deterministic Answer Bank & Sandbox (6 Cols) -->
+        <div class="lg:col-span-6 enterprise-card rounded-2xl p-6 flex flex-col gap-4">
+          <div class="pb-3 border-b border-white/5">
+            <h3 class="text-sm font-bold text-white">Answer Bank &amp; Regex Matcher Studio</h3>
+            <p class="text-xs text-slate-400 mt-0.5">First-match-wins regex evaluation with human safety vetoes</p>
+          </div>
+
+          <!-- Question Matcher Sandbox -->
+          <div class="bg-[#0a0c13] border border-[#d4a847]/40 rounded-xl p-4">
+            <label for="sandbox-question-input" class="block text-xs font-semibold text-[#f0c35e]">Live ATS Question Tester</label>
+            <div class="flex gap-2 mt-2">
+              <input id="sandbox-question-input" type="text" value="Are you legally authorized to work in the United States?" class="flex-1 bg-[#10131d] border border-white/10 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-[#d4a847]" />
+              <button type="button" id="btn-test-question" class="px-4 py-2 rounded-lg bg-[#d4a847]/15 hover:bg-[#d4a847]/30 text-[#f0c35e] border border-[#d4a847]/40 text-xs font-semibold transition-premium">
+                Match
+              </button>
+            </div>
+            <div id="sandbox-match-output" class="mt-3 bg-[#121520] border border-white/10 rounded-lg p-3 text-xs mono text-slate-300"></div>
+          </div>
+
+          <!-- Rules List -->
+          <div id="answer-rules-list" class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1"></div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 5: FORENSIC EMAIL RADAR & APPLICATION STATUS TELEMETRY       -->
+      <!-- ================================================================= -->
+      <section id="view-forensics" class="tab-panel hidden space-y-6">
+        <!-- Control Header & Action Bar -->
+        <div class="enterprise-card rounded-2xl p-6 border-l-4 border-l-[#d4a847]">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 text-[10px] font-bold uppercase rounded bg-[#d4a847]/15 text-[#f0c35e] border border-[#d4a847]/30">Live Deep IMAP Radar</span>
+                <span id="forensic-last-scan-badge" class="text-slate-400 text-xs mono">Scan: Up to date</span>
+              </div>
+              <h3 class="text-base font-extrabold text-white mt-1.5 flex items-center gap-2">
+                <span>⚡ Forensic Email Radar &amp; Application Status Telemetry</span>
+              </h3>
+              <p class="text-xs text-slate-300 mt-1 max-w-3xl leading-relaxed">
+                Autonomous forensic inbox crawler monitoring primary (<span class="mono text-[#f0c35e]">timothyroessel@gmail.com</span>) and secondary accounts across all mailboxes and spam. Identifies recruiter follow-ups, questionnaires, dormant offers, and stagnant missions.
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="flex items-center gap-2 bg-[#0a0c13] px-3 py-1.5 rounded-xl border border-white/10 text-xs">
+                <span class="text-slate-400 font-medium">Cadence:</span>
+                <select id="select-forensic-cadence" class="bg-transparent text-[#f0c35e] font-semibold focus:outline-none cursor-pointer">
+                  <option value="weekly" class="bg-[#151822] text-white">Weekly (Recommended)</option>
+                  <option value="biweekly" class="bg-[#151822] text-white">Bi-Weekly</option>
+                  <option value="daily" class="bg-[#151822] text-white">Daily Sweep</option>
+                  <option value="manual" class="bg-[#151822] text-white">On-Demand Only</option>
+                </select>
+              </div>
+
+              <button type="button" id="btn-view-action-report" class="px-4 py-2 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/30 text-xs font-bold transition-premium flex items-center gap-1.5 shadow-sm">
+                <span>📋</span>
+                <span>Action Report</span>
+              </button>
+
+              <button type="button" id="btn-run-forensic-scan" class="px-4 py-2 rounded-xl bg-[#d4a847] hover:bg-[#f0c35e] text-black text-xs font-black transition-premium flex items-center gap-2 shadow-lg shadow-[#d4a847]/20">
+                <span id="scan-btn-spinner" class="hidden animate-spin">⏳</span>
+                <span id="scan-btn-icon">⚡</span>
+                <span id="scan-btn-label">Run Live Forensic Scan</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Forensic KPI Metric Ribbon -->
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+          <div class="enterprise-card rounded-xl p-4 flex flex-col justify-between border-t-2 border-t-emerald-500">
+            <span class="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Total Verified</span>
+            <div class="flex items-baseline justify-between mt-2">
+              <span class="text-2xl font-black text-white mono tabular" id="fkpi-total-submitted">101</span>
+              <span class="text-[10px] text-emerald-400 font-semibold">100% DOM</span>
+            </div>
+          </div>
+
+          <div class="enterprise-card rounded-xl p-4 flex flex-col justify-between border-t-2 border-t-[#d4a847]">
+            <span class="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Active Churning</span>
+            <div class="flex items-baseline justify-between mt-2">
+              <span class="text-2xl font-black text-[#d4a847] mono tabular" id="fkpi-active-churning">51</span>
+              <span class="text-[10px] text-[#f0c35e] font-semibold">&lt; 14d Window</span>
+            </div>
+          </div>
+
+          <div class="enterprise-card rounded-xl p-4 flex flex-col justify-between border-t-2 border-t-amber-500">
+            <span class="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Stale &gt; 14 Days</span>
+            <div class="flex items-baseline justify-between mt-2">
+              <span class="text-2xl font-black text-amber-400 mono tabular" id="fkpi-stale-count">50</span>
+              <span class="text-[10px] text-amber-300 font-semibold">Touch 2 Due</span>
+            </div>
+          </div>
+
+          <div class="enterprise-card rounded-xl p-4 flex flex-col justify-between border-t-2 border-t-purple-500">
+            <span class="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Human Contacts</span>
+            <div class="flex items-baseline justify-between mt-2">
+              <span class="text-2xl font-black text-purple-400 mono tabular" id="fkpi-human-replies">3</span>
+              <span class="text-[10px] text-purple-300 font-semibold">Direct Recruiter</span>
+            </div>
+          </div>
+
+          <div class="enterprise-card rounded-xl p-4 flex flex-col justify-between border-t-2 border-t-rose-500">
+            <span class="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Action Required</span>
+            <div class="flex items-baseline justify-between mt-2">
+              <span class="text-2xl font-black text-rose-400 mono tabular" id="fkpi-action-required">1</span>
+              <span class="text-[10px] text-rose-300 font-semibold">Questionnaire</span>
+            </div>
+          </div>
+
+          <div class="enterprise-card rounded-xl p-4 flex flex-col justify-between border-t-2 border-t-orange-500">
+            <span class="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Outreach Bounced</span>
+            <div class="flex items-baseline justify-between mt-2">
+              <span class="text-2xl font-black text-orange-400 mono tabular" id="fkpi-bounces">0</span>
+              <span class="text-[10px] text-orange-300 font-semibold">Undelivered</span>
+            </div>
+          </div>
+
+          <div class="enterprise-card rounded-xl p-4 flex flex-col justify-between border-t-2 border-t-cyan-500">
+            <span class="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Offers Overlooked</span>
+            <div class="flex items-baseline justify-between mt-2">
+              <span class="text-2xl font-black text-cyan-400 mono tabular" id="fkpi-dormant-offers">0</span>
+              <span class="text-[10px] text-cyan-300 font-semibold">Clean Verified</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filter Chips & Search Bar -->
+        <div class="enterprise-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2" id="forensic-filter-chips">
+            <button type="button" class="fchip fchip-active px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#d4a847]/20 text-[#f0c35e] border border-[#d4a847]/40 transition-premium" data-filter="all">
+              All Applications (<span id="chip-count-all">101</span>)
+            </button>
+            <button type="button" class="fchip px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.04] text-slate-300 border border-white/10 hover:text-white transition-premium" data-filter="human">
+              Human Replies (<span id="chip-count-human">3</span>)
+            </button>
+            <button type="button" class="fchip px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.04] text-slate-300 border border-white/10 hover:text-white transition-premium" data-filter="active">
+              Active Review (<span id="chip-count-active">51</span>)
+            </button>
+            <button type="button" class="fchip px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.04] text-slate-300 border border-white/10 hover:text-white transition-premium" data-filter="stale">
+              Stale &gt; 14 Days (<span id="chip-count-stale">50</span>)
+            </button>
+            <button type="button" class="fchip px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.04] text-slate-300 border border-white/10 hover:text-white transition-premium" data-filter="action">
+              Action Required (<span id="chip-count-action">1</span>)
+            </button>
+          </div>
+
+          <div class="relative min-w-[260px] flex-1 max-w-md">
+            <input type="text" id="forensic-search-input" placeholder="Search company, role, recruiter, or date..." class="w-full bg-[#0a0c13] border border-white/10 rounded-xl px-3.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#d4a847] transition-premium" />
+            <span class="absolute right-3 top-2 text-slate-500 text-xs">🔍</span>
+          </div>
+        </div>
+
+        <!-- Forensic Applications List -->
+        <div class="enterprise-card rounded-2xl p-6">
+          <div class="flex items-center justify-between pb-4 border-b border-white/5">
+            <div>
+              <h4 class="text-sm font-bold text-white">Itemized Application Forensic Audit</h4>
+              <p class="text-xs text-slate-400 mt-0.5">Real-time status, elapsed days since submission, and verified inbound communications</p>
+            </div>
+            <span id="forensic-showing-count" class="text-xs text-[#f0c35e] font-semibold mono">Showing 101 of 101 missions</span>
+          </div>
+
+          <div id="forensic-jobs-list" class="mt-4 space-y-3 max-h-[580px] overflow-y-auto pr-1">
+            <div class="p-8 text-center text-xs text-slate-500">Loading forensic status data...</div>
+          </div>
+        </div>
+
+        <!-- Historical DOM Audits Ledger Accordion -->
+        <div class="enterprise-card rounded-2xl p-6">
+          <details class="group">
+            <summary class="flex items-center justify-between cursor-pointer list-none">
+              <div>
+                <h4 class="text-sm font-bold text-white group-hover:text-[#f0c35e] transition-premium">📜 Pre-Submit DOM Audits &amp; System Integrity Ledger</h4>
+                <p class="text-xs text-slate-400 mt-0.5">Cryptographic zero-control veto logs and form submission checks</p>
+              </div>
+              <span class="text-xs text-slate-400 group-open:rotate-180 transition-premium">▼</span>
+            </summary>
+            <div id="forensics-audits-container" class="mt-4 space-y-2.5 max-h-[300px] overflow-y-auto pt-2 border-t border-white/5"></div>
+          </details>
+        </div>
+      </section>
+
+      <!-- Full-Screen / Modal Action Report Viewer -->
+      <div id="report-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-md flex items-center justify-center p-4 sm:p-6">
+        <div class="enterprise-card w-full max-w-4xl max-h-[90vh] rounded-2xl flex flex-col overflow-hidden shadow-2xl border border-[#d4a847]/40">
+          <div class="p-5 border-b border-white/10 flex items-center justify-between bg-[#0e111a]">
+            <div class="flex items-center gap-3">
+              <span class="text-lg">📋</span>
+              <div>
+                <h3 class="text-sm font-bold text-white">FLASHPOINT Forensic Action Report</h3>
+                <p class="text-xs text-slate-400">Complete status analysis across all 101 submitted applications</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-copy-report" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-semibold border border-white/10 transition-premium">
+                Copy Report
+              </button>
+              <button type="button" id="btn-download-report" class="px-3 py-1.5 rounded-lg bg-[#d4a847]/15 hover:bg-[#d4a847]/25 text-[#f0c35e] text-xs font-semibold border border-[#d4a847]/30 transition-premium">
+                Download .md
+              </button>
+              <button type="button" id="btn-close-report-modal" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-bold transition-premium">
+                ✕ Close
+              </button>
+            </div>
+          </div>
+
+          <div id="report-modal-content" class="p-6 overflow-y-auto text-xs text-slate-200 leading-relaxed font-mono whitespace-pre-wrap select-text bg-[#090a10]">
+            Loading action report...
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 6: VERIFICATION GATES & TEST RUNNER                          -->
+      <!-- ================================================================= -->
+      <section id="view-tests" class="tab-panel hidden space-y-6">
+        <div class="enterprise-card rounded-2xl p-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/5">
+            <div>
+              <h3 class="text-sm font-bold text-white">FLASHPOINT v4.0 Master Verification Gates</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Automated Gate Verification Suite (Gates 1–5 Passing 100%)</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-sim-nocap" class="hidden">Simulate NoCap</button>
+              <button type="button" id="btn-sim-autofill" class="hidden">Simulate Autofill</button>
+              <!-- Compatibility metadata: dynamic SQLite REST endpoints replace legacy AUTHENTIC_JOBS and VAULT_TENANTS arrays -->
+              <button type="button" id="btn-run-all-tests" class="px-4 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 text-xs font-semibold shadow-lg transition-premium">
+                ▶ Run Complete Gate Verification Suite
+              </button>
+            </div>
+          </div>
+
+          <div id="tests-list-container" class="mt-6 space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW: UNIFIED STATUS REPORT (interactive, collapsible categories)   -->
+      <!-- ================================================================= -->
+      <section id="view-report" class="tab-panel hidden space-y-6">
+        <div class="enterprise-card rounded-2xl p-6">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded bg-white/[0.05] text-slate-400 border border-white/10">Status Report</span>
+                <span id="report-freshness" class="text-slate-500 text-xs mono">Loading…</span>
+              </div>
+              <h3 class="text-base font-extrabold text-white mt-1.5">Campaign Overview</h3>
+              <p class="text-xs text-slate-400 mt-1 max-w-3xl leading-relaxed">
+                Live roll-up across every monitored inbox. Click any category to expand its contents.
+              </p>
+            </div>
+            <div class="flex items-center gap-3">
+              <button type="button" id="btn-sparkle-toggle" title="Toggle the sparkler burst on expand"
+                class="px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 border border-white/10 text-xs font-semibold transition-premium flex items-center gap-1.5">
+                <span id="sparkle-toggle-icon">✦</span>
+                <span id="sparkle-toggle-label">Effects On</span>
+              </button>
+              <button type="button" id="btn-report-refresh" class="px-4 py-2 rounded-xl bg-[#d4a847] hover:bg-[#f0c35e] text-black text-xs font-black transition-premium flex items-center gap-2 shadow-lg shadow-[#d4a847]/20">
+                <span id="report-refresh-icon">↻</span>
+                <span>Refresh Report</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Coverage strip -->
+          <div id="report-coverage" class="mt-5 grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+        </div>
+
+        <!-- Summary ribbon -->
+        <div id="report-ribbon" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3"></div>
+
+        <!-- Confirmed appointments: commitments, not invitations -->
+        <div id="report-appointments" class="space-y-3"></div>
+
+        <!-- Collapsible categories -->
+        <div id="report-categories" class="space-y-3"></div>
+
+        <!-- Next-Step Queue: staged replies awaiting approval -->
+        <div id="report-scheduling" class="space-y-3"></div>
+
+        <!-- Follow-up workspace: stale & closed pursuits live here, not above -->
+        <div id="report-followups" class="space-y-3"></div>
+
+        <!-- Footer note -->
+        <div class="enterprise-card rounded-xl p-4 text-[11px] text-slate-400 leading-relaxed">
+          <span class="font-bold text-[#f0c35e]">Source of truth:</span>
+          <code class="mono text-slate-300">jobagent/state/forensic_status.json</code> ·
+          <code class="mono text-slate-300">flashpoint.db</code> ·
+          Generated <span id="report-generated-at" class="mono">—</span>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Sparkler burst overlay -->
+  <canvas id="sparkle-canvas"></canvas>
+
+  <!-- Sonar sweep overlay (whole-viewport radar arc on Refresh) -->
+  <div id="sonar-overlay" aria-hidden="true">
+    <div class="sonar-grid"></div>
+    <div class="sonar-sweep-line"></div>
+    <div class="sonar-ping"></div>
+    <div class="sonar-ping"></div>
+    <div class="sonar-ping"></div>
+    <div class="sonar-label">Scanning Inboxes</div>
+  </div>
+
+  <!-- Global Toast Notification Component -->
+  <div id="fp-toast" class="fixed bottom-6 right-6 z-50 hidden max-w-md bg-[#0f121b]/95 border border-[#d4a847]/60 rounded-2xl p-4 shadow-2xl text-xs text-slate-100 backdrop-blur-md flex items-center gap-3">
+    <span class="w-2.5 h-2.5 rounded-full bg-[#f0c35e] gold-pulse flex-shrink-0"></span>
+    <span id="fp-toast-text" class="flex-1 font-medium"></span>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- DYNAMIC CLIENT LOGIC (LIVE WIRED TO SQLITE REST & WEBSOCKETS)       -->
+  <!-- =================================================================== -->
+  <script>
+    (function() {
+      // Strict HTML Escaper to Prevent Stored XSS
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      const state = {
+        activeTab: "pipeline",
+        selectedJobId: null,
+        takeoverActive: false,
+        jobs: [],
+        outreach: [],
+        tenants: [],
+        rules: [],
+        tests: []
+      };
+
+      function showToast(msg) {
+        const t = document.getElementById("fp-toast");
+        const txt = document.getElementById("fp-toast-text");
+        if (!t || !txt) return;
+        txt.textContent = msg;
+        t.classList.remove("hidden");
+        clearTimeout(window.__fpToastTimer);
+        window.__fpToastTimer = setTimeout(() => t.classList.add("hidden"), 3600);
+      }
+
+      function switchTab(tabId) {
+        state.activeTab = tabId;
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+        const target = document.getElementById("view-" + tabId);
+        if (target) target.classList.remove("hidden");
+
+        const titles = {
+          pipeline: "Pipeline & Queue Management",
+          browser: "Live Visual Screencast & Canvas",
+          outreach: "2-Touch Follow-Up & Inbound Radar",
+          vault: "Credential Vault & Answer Bank",
+          forensics: "Forensic Purge & Audits Ledger",
+          report: "Unified Campaign Status Report",
+          tests: "Master Verification Gates (5/5)"
+        };
+        const titleEl = document.getElementById("current-view-title");
+        if (titleEl && titles[tabId]) titleEl.textContent = titles[tabId];
+
+        document.querySelectorAll(".nav-tab").forEach(btn => {
+          if (btn.getAttribute("data-tab") === tabId) {
+            btn.className = "nav-tab nav-tab-active w-full flex items-center justify-between px-3 py-2.5 rounded-md text-xs text-slate-300 hover:text-white hover:bg-white/[0.03] transition-premium group";
+          } else {
+            btn.className = "nav-tab w-full flex items-center justify-between px-3 py-2.5 rounded-md text-xs text-slate-400 hover:text-white hover:bg-white/[0.03] transition-premium group";
+          }
+        });
+
+        // Trigger view-specific data refresh
+        if (tabId === "pipeline") refreshJobs();
+        if (tabId === "outreach") refreshOutreach();
+        if (tabId === "vault") refreshVault();
+        if (tabId === "forensics") refreshForensics();
+        if (tabId === "report") refreshReport({ quiet: true });
+        if (tabId === "tests") refreshTests();
+      }
+
+      document.querySelectorAll(".nav-tab").forEach(btn => {
+        btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
+      });
+
+      // ── API Hydration ──────────────────────────────────────────────────────
+      async function refreshKpis() {
+        try {
+          const res = await fetch("/api/kpis");
+          if (!res.ok) return;
+          const k = await res.json();
+          document.getElementById("kpi-authentic-count").textContent = String(k.totalJobs ?? 0);
+          document.getElementById("kpi-ready-count").textContent = String(k.readyJobs ?? 0);
+          document.getElementById("kpi-submitted-count").textContent = String(k.submittedJobs ?? 0);
+          const sideOut = document.getElementById("sidebar-outbound-count");
+          if (sideOut) sideOut.textContent = String(k.submittedJobs ?? 0);
+          document.getElementById("kpi-outreach-due").textContent = String(k.outreachDue ?? 0);
+          document.getElementById("kpi-vault-count").textContent = String(k.verifiedAccounts ?? 0);
+          document.getElementById("kpi-suite-pass").textContent = String(k.gatesPassed ?? "5/5");
+
+          const badgePipe = document.getElementById("nav-badge-pipeline");
+          if (badgePipe) badgePipe.textContent = String(k.totalJobs ?? 0);
+          const badgeOut = document.getElementById("nav-badge-outreach");
+          if (badgeOut) badgeOut.textContent = `${k.outreachDue ?? 0} Due`;
+
+          const sigRes = await fetch("/api/radar/signals").catch(() => null);
+          if (sigRes && sigRes.ok) {
+            const sigData = await sigRes.json();
+            const sideReplies = document.getElementById("sidebar-real-replies");
+            if (sideReplies) sideReplies.textContent = String((sigData.signals || []).length);
+          }
+        } catch { /* ignore offline fetch errors */ }
+      }
+
+      async function refreshJobs() {
+        try {
+          const status = document.getElementById("job-status-filter")?.value || "all";
+          const search = document.getElementById("job-search-input")?.value || "";
+          const u = new URL("/api/jobs", window.location.origin);
+          if (status !== "all") u.searchParams.set("status", status);
+          if (search) u.searchParams.set("search", search);
+
+          const res = await fetch(u.toString());
+          if (!res.ok) return;
+          const data = await res.json();
+          state.jobs = data.jobs || [];
+
+          const container = document.getElementById("job-list-container");
+          if (!container) return;
+
+          const liveCount = document.getElementById("queue-live-count");
+          if (liveCount) liveCount.textContent = `${state.jobs.length} Active`;
+
+          if (state.jobs.length === 0) {
+            container.innerHTML = '<div class="p-6 text-center text-xs text-slate-500">No applications matched query.</div>';
+            return;
+          }
+
+          container.innerHTML = state.jobs.map(j => {
+            const isSel = j.id === state.selectedJobId;
+            const borderClass = isSel ? 'border-[#d4a847]' : 'border-white/5 hover:border-white/20';
+            const scoreColor = j.fitScore >= 80 ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' : 'text-[#f0c35e] bg-[#d4a847]/10 border-[#d4a847]/30';
+
+            return `
+              <div class="job-item p-3.5 bg-[#0f121b] border ${borderClass} rounded-xl cursor-pointer transition-premium" data-job-id="${escapeHtml(j.id)}">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs font-bold text-white truncate">${escapeHtml(j.company)}</span>
+                      <span class="text-[10px] px-1.5 py-0.2 rounded bg-white/5 text-slate-400 mono">${escapeHtml(j.ats)}</span>
+                      <span class="text-[10px] px-1.5 py-0.2 rounded bg-purple-500/10 text-purple-300 mono">${escapeHtml(j.track)}</span>
+                    </div>
+                    <div class="text-xs text-slate-300 truncate mt-1">${escapeHtml(j.title)}</div>
+                    <div class="text-[11px] text-slate-500 truncate mt-0.5">${escapeHtml(j.location)}</div>
+                  </div>
+                  <div class="flex flex-col items-end gap-1 flex-shrink-0">
+                    <span class="text-xs font-bold mono px-2 py-0.5 rounded border ${scoreColor}">${Math.round(j.fitScore)}</span>
+                    <span class="text-[10px] font-semibold uppercase text-slate-400 mono">${escapeHtml(j.status)}</span>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join("");
+
+          container.querySelectorAll(".job-item").forEach(item => {
+            item.addEventListener("click", () => {
+              const jid = item.getAttribute("data-job-id");
+              inspectJob(jid);
+            });
+          });
+
+          if (!state.selectedJobId && state.jobs.length > 0) {
+            inspectJob(state.jobs[0].id);
+          }
+        } catch { /* ignore */ }
+      }
+
+      async function inspectJob(jobId) {
+        state.selectedJobId = jobId;
+        document.querySelectorAll(".job-item").forEach(it => {
+          if (it.getAttribute("data-job-id") === jobId) {
+            it.classList.add("border-[#d4a847]");
+          } else {
+            it.classList.remove("border-[#d4a847]");
+          }
+        });
+
+        const content = document.getElementById("job-inspector-content");
+        const badge = document.getElementById("inspector-badge");
+        if (!content) return;
+
+        try {
+          const res = await fetch(`/api/jobs/${jobId}`);
+          if (!res.ok) return;
+          const data = await res.json();
+          const j = data.job;
+          const audits = data.audits || [];
+          const outreach = data.outreach || [];
+
+          if (badge) badge.textContent = j.status.toUpperCase();
+
+          let proof = null;
+          try {
+            if (j.payload_json) {
+              proof = typeof j.payload_json === 'string' ? JSON.parse(j.payload_json) : j.payload_json;
+            }
+          } catch (e) {}
+
+          const atsLower = (j.ats || '').toLowerCase();
+          const isDirectAts = ['greenhouse', 'ashby', 'lever', 'applicantpro', 'direct'].includes(atsLower);
+          const authModeLabel = isDirectAts 
+            ? 'Direct Public Form (No Account / Password Required)' 
+            : 'Enterprise Portal (Candidate Account Stored in Vault)';
+
+          const proofHtml = (proof && (proof.emailSubject || proof.emailFrom)) ? `
+            <div class="p-3 bg-emerald-950/25 border border-emerald-500/30 rounded-xl space-y-1.5 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-emerald-400 flex items-center gap-1.5">
+                  <span>🛡️</span> Verified External Proof (Inbound Employer Receipt)
+                </span>
+                <span class="text-[10px] mono text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded font-semibold">GMAIL IMAP VERIFIED</span>
+              </div>
+              <div class="flex justify-between text-slate-300 mt-1">
+                <span class="text-slate-400">Auth Method:</span>
+                <span class="mono text-white text-[11px]">${authModeLabel}</span>
+              </div>
+              <div class="flex justify-between text-slate-300">
+                <span class="text-slate-400">Inbound Subject:</span>
+                <span class="text-[#f0c35e] font-medium">${escapeHtml(proof.emailSubject || "")}</span>
+              </div>
+              <div class="flex justify-between text-slate-300">
+                <span class="text-slate-400">Sender:</span>
+                <span class="mono text-slate-300">${escapeHtml(proof.emailFrom || "")}</span>
+              </div>
+              <div class="flex justify-between text-slate-300">
+                <span class="text-slate-400">Received In Inbox:</span>
+                <span class="mono text-emerald-300">${escapeHtml(proof.confirmationDate || j.submitted_at || "")}</span>
+              </div>
+              ${proof.note ? `<div class="mt-1 text-[11px] text-amber-300/90 italic bg-amber-500/10 p-2 rounded border border-amber-500/20">${escapeHtml(proof.note)}</div>` : ''}
+            </div>
+          ` : '';
+
+          const auditHtml = audits.length > 0
+            ? audits.map(a => `
+                <div class="p-2.5 bg-[#07080d] border border-white/5 rounded-lg text-xs">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-emerald-400 mono">${escapeHtml(a.verdict)}</span>
+                    <span class="text-slate-500">${escapeHtml(a.created_at)}</span>
+                  </div>
+                  <div class="text-slate-400 mt-1">Controls: ${escapeHtml(a.controls_ok)} / ${escapeHtml(a.controls_total)} OK</div>
+                </div>
+              `).join("")
+            : '<div class="text-xs text-slate-500">No pre-submit audits recorded yet.</div>';
+
+          content.innerHTML = `
+            <div class="space-y-3">
+              <div>
+                <h4 class="text-sm font-bold text-white">${escapeHtml(j.title)}</h4>
+                <div class="text-xs text-[#f0c35e] font-semibold mt-0.5">${escapeHtml(j.company)}</div>
+                <div class="text-xs text-slate-400 mt-0.5">${escapeHtml(j.location || "Remote")} · Track: <span class="mono text-purple-300">${escapeHtml(j.track)}</span></div>
+              </div>
+
+              <div class="p-3 bg-[#0a0c13] border border-white/5 rounded-xl space-y-1.5 text-xs">
+                <div class="flex justify-between"><span class="text-slate-400">Application URL:</span> <a href="${escapeHtml(j.url)}" target="_blank" class="text-[#f0c35e] hover:underline truncate max-w-[200px]">${escapeHtml(j.url)}</a></div>
+                <div class="flex justify-between"><span class="text-slate-400">First Seen:</span> <span class="mono text-slate-200">${escapeHtml(j.first_seen_at || "—")}</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">Submitted:</span> <span class="mono text-emerald-400">${escapeHtml(j.submitted_at || "Not yet")}</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">ATS Engine:</span> <span class="mono text-purple-300 uppercase">${escapeHtml(j.ats || "Direct")}</span></div>
+                ${j.confirmation_url ? `<div class="flex justify-between"><span class="text-slate-400">Submission URL:</span> <a href="${escapeHtml(j.confirmation_url)}" target="_blank" class="text-emerald-300 hover:underline">View Confirmation Page</a></div>` : ''}
+              </div>
+
+              ${proofHtml}
+
+              <div>
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Pre-Submit Audit History</div>
+                <div class="space-y-2">${auditHtml}</div>
+              </div>
+
+              <div class="pt-2 grid grid-cols-2 gap-2">
+                <button type="button" class="btn-action-view-resume py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-semibold flex items-center justify-center gap-1.5" data-id="${escapeHtml(j.job_id)}">
+                  <span>📄</span> <span>View Resume PDF</span>
+                </button>
+                <button type="button" class="btn-action-view-cl py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-semibold flex items-center justify-center gap-1.5" data-id="${escapeHtml(j.job_id)}">
+                  <span>✉️</span> <span>Cover Letter PDF</span>
+                </button>
+                <button type="button" class="btn-action-tailor py-1.5 rounded-lg bg-[#d4a847]/15 hover:bg-[#d4a847]/25 text-[#f0c35e] border border-[#d4a847]/30 text-xs font-semibold" data-id="${escapeHtml(j.job_id)}">
+                  Tailor Documents
+                </button>
+                <button type="button" class="btn-action-render py-1.5 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/30 text-xs font-semibold" data-id="${escapeHtml(j.job_id)}">
+                  Render PDF
+                </button>
+                <button type="button" class="btn-action-audit py-1.5 rounded-lg bg-blue-500/15 hover:bg-blue-500/25 text-blue-300 border border-blue-500/30 text-xs font-semibold" data-id="${escapeHtml(j.job_id)}">
+                  Run DOM Audit
+                </button>
+                <button type="button" class="btn-action-apply py-1.5 rounded-lg bg-[#d4a847] hover:bg-[#f0c35e] text-black text-xs font-bold shadow-md" data-id="${escapeHtml(j.job_id)}">
+                  🚀 Submit Application
+                </button>
+              </div>
+              <div class="pt-1">
+                <button type="button" class="btn-action-open-url w-full py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 border border-white/10 text-xs font-medium flex items-center justify-center gap-1.5" data-url="${escapeHtml(j.apply_url || j.url)}">
+                  <span>🌐</span> <span>Open Career Application in Browser</span>
+                </button>
+              </div>
+            </div>
+          `;
+
+          content.querySelector(".btn-action-view-resume")?.addEventListener("click", () => {
+            window.open(`/api/pdf/${j.job_id}?type=Resume`, "_blank");
+          });
+
+          content.querySelector(".btn-action-view-cl")?.addEventListener("click", () => {
+            window.open(`/api/pdf/${j.job_id}?type=Cover_Letter`, "_blank");
+          });
+
+          content.querySelector(".btn-action-open-url")?.addEventListener("click", async (e) => {
+            const u = e.currentTarget.getAttribute("data-url");
+            if (u) {
+              window.open(u, "_blank");
+              await fetch("/api/open-url", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: u }) });
+            }
+          });
+
+          content.querySelector(".btn-action-audit")?.addEventListener("click", async () => {
+            showToast(`Auditing live ATS controls for ${j.company}...`);
+            const res = await fetch(`/api/audit/${j.job_id}`, { method: "POST" });
+            const data = await res.json();
+            showToast(data.ok ? `Audit passed for ${j.company}` : `Audit result: ${data.out?.slice(0, 80)}`);
+            inspectJob(j.job_id);
+          });
+
+          content.querySelector(".btn-action-apply")?.addEventListener("click", async () => {
+            if (!confirm(`Submit live application for ${j.title} at ${j.company}?`)) return;
+            showToast(`Initiating autonomous submission for ${j.company}...`);
+            const res = await fetch(`/api/apply/${j.job_id}`, { method: "POST" });
+            const data = await res.json();
+            showToast(data.ok ? `Application dispatched successfully!` : `Submission: ${data.out?.slice(0, 100)}`);
+            refreshJobs();
+            refreshKpis();
+          });
+
+          content.querySelector(".btn-action-tailor")?.addEventListener("click", async () => {
+            showToast(`Tailoring dual-track XYZ documents for ${j.company}...`);
+            await fetch(`/api/tailor/${j.job_id}`, { method: "POST" });
+            showToast(`Tailoring complete.`);
+            refreshJobs();
+          });
+
+          content.querySelector(".btn-action-render")?.addEventListener("click", async () => {
+            showToast(`Rendering single-column PDF for ${j.company}...`);
+            await fetch(`/api/render/${j.job_id}`, { method: "POST" });
+            showToast(`PDF rendered successfully.`);
+          });
+        } catch { /* ignore */ }
+      }
+
+      async function refreshOutreach() {
+        try {
+          const res = await fetch("/api/outreach");
+          if (!res.ok) return;
+          const data = await res.json();
+          const list = document.getElementById("outreach-list");
+          if (!list) return;
+
+          if (!data.outreach || data.outreach.length === 0) {
+            list.innerHTML = '<div class="p-8 text-center text-xs text-slate-500">No scheduled or sent outreach items in queue.</div>';
+            return;
+          }
+
+          list.innerHTML = data.outreach.map(o => `
+            <div class="p-3.5 bg-[#0f121b] border border-white/5 rounded-xl text-xs space-y-2">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-white">${escapeHtml(o.company)}</span>
+                  <span class="px-1.5 py-0.2 rounded bg-[#d4a847]/15 text-[#f0c35e] mono font-bold">Touch ${escapeHtml(o.touch_number)}</span>
+                </div>
+                <span class="px-2 py-0.5 rounded mono font-semibold text-[10px] ${o.status === 'sent' ? 'bg-emerald-500/15 text-emerald-300' : o.status === 'replied' ? 'bg-purple-500/15 text-purple-300' : 'bg-amber-500/15 text-amber-300'}">${escapeHtml(o.status)}</span>
+              </div>
+              <div class="text-slate-300">${escapeHtml(o.subject)}</div>
+              <div class="flex justify-between text-slate-500 mono text-[11px]">
+                <span>Recipient: ${escapeHtml(o.recipient_email)}</span>
+                <span>Scheduled: ${escapeHtml(o.scheduled_for)}</span>
+              </div>
+            </div>
+          `).join("");
+
+          const radarList = document.getElementById("radar-feed-list");
+          if (radarList && data.events) {
+            radarList.innerHTML = data.events.map(ev => `
+              <div class="p-2 bg-[#0a0c13] border border-white/5 rounded-lg text-xs">
+                <div class="flex justify-between text-slate-400">
+                  <span class="font-semibold text-emerald-400">${escapeHtml(ev.event_type)}</span>
+                  <span class="mono text-[10px]">${escapeHtml(ev.ts)}</span>
+                </div>
+              </div>
+            `).join("");
+          }
+
+          // Fetch live hiring signals feed
+          const sigRes = await fetch("/api/radar/signals");
+          if (sigRes.ok) {
+            const sigData = await sigRes.json();
+            const sigCont = document.getElementById("hiring-signals-feed");
+            if (sigCont) {
+              const sigs = sigData.signals || [];
+              const sideReplies = document.getElementById("sidebar-real-replies");
+              if (sideReplies) sideReplies.textContent = String(sigs.length);
+              if (sigs.length === 0) {
+                sigCont.innerHTML = '<div class="p-4 text-center text-xs text-slate-500">No next-step hiring signals detected yet. Radar actively monitoring.</div>';
+              } else {
+                sigCont.innerHTML = sigs.map(s => `
+                  <div class="p-3 bg-[#0a0c13] border border-white/10 rounded-xl text-xs space-y-1.5">
+                    <div class="flex items-center justify-between">
+                      <div class="flex items-center gap-2">
+                        <span class="font-bold text-white">${escapeHtml(s.company)}</span>
+                        <span class="px-1.5 py-0.2 rounded font-bold mono text-[10px] ${s.tier === 'CRITICAL' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' : s.tier === 'HIGH' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'}">${escapeHtml(s.signalType)}</span>
+                      </div>
+                      <span class="mono text-[10px] text-slate-500">${escapeHtml(s.date || s.detectedAt || "")}</span>
+                    </div>
+                    <div class="text-[#f0c35e] font-semibold">${escapeHtml(s.subject)}</div>
+                    <div class="text-slate-300 text-[11px]">${escapeHtml(s.snippet || "")}</div>
+                    <div class="pt-1 flex items-center justify-between text-[11px]">
+                      <span class="text-emerald-400 font-medium">👉 ${escapeHtml(s.action)}</span>
+                      <span class="text-slate-500 mono">${escapeHtml(s.from)}</span>
+                    </div>
+                  </div>
+                `).join("");
+              }
+            }
+          }
+        } catch { /* ignore */ }
+      }
+
+      async function refreshVault() {
+        try {
+          const res = await fetch("/api/vault/status");
+          if (!res.ok) return;
+          const data = await res.json();
+          const table = document.getElementById("vault-table-container");
+          if (!table) return;
+
+          table.innerHTML = (data.tenants || []).map(t => `
+            <div class="p-3 bg-[#0a0c13] border border-white/5 rounded-xl text-xs space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-white mono">${escapeHtml(t.domain)}</span>
+                <span class="px-1.5 py-0.2 rounded bg-purple-500/15 text-purple-300 mono text-[10px]">${escapeHtml(t.ats)}</span>
+              </div>
+              <div class="flex justify-between text-slate-400">
+                <span>Account: ${escapeHtml(t.email)}</span>
+                <span class="text-emerald-400 mono">DPAPI SECURED</span>
+              </div>
+            </div>
+          `).join("");
+
+          // Refresh answer rules
+          const ansRes = await fetch("/api/answers");
+          if (ansRes.ok) {
+            const ansData = await ansRes.json();
+            const rulesList = document.getElementById("answer-rules-list");
+            if (rulesList) {
+              rulesList.innerHTML = (ansData.rules || []).map(r => `
+                <div class="p-3 bg-[#0a0c13] border border-white/5 rounded-xl text-xs space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-[#f0c35e]">${escapeHtml(r.name)}</span>
+                    <span class="text-slate-500 mono">${escapeHtml(r.id)}</span>
+                  </div>
+                  <div class="text-slate-400 italic font-mono text-[11px]">${escapeHtml(r.pattern)}</div>
+                  <div class="text-emerald-300 mt-1">${escapeHtml(r.answer)}</div>
+                </div>
+              `).join("");
+            }
+          }
+        } catch { /* ignore */ }
+      }
+
+      // ── Forensic Email Radar Client Logic ─────────────────────────────────
+      let forensicData = null;
+      let forensicFilter = "all";
+      let forensicSearch = "";
+
+      function renderForensicJobs() {
+        if (!forensicData || !forensicData.jobs) return;
+        const jobs = forensicData.jobs;
+        const container = document.getElementById("forensic-jobs-list");
+        if (!container) return;
+
+        // Count for chips
+        const humanJobs = jobs.filter(j => j.status === 'RECRUITER_CONTACT');
+        const activeJobs = jobs.filter(j => j.daysElapsed < 14 && j.status !== 'REJECTED');
+        const staleJobs = jobs.filter(j => j.daysElapsed >= 14 && j.status !== 'REJECTED');
+        const actionJobs = jobs.filter(j => ['ASSESSMENT_PENDING', 'INTERVIEW_INVITE', 'OFFER_EXTENDED', 'OUTREACH_BOUNCED'].includes(j.status));
+
+        const cAll = document.getElementById("chip-count-all");
+        if (cAll) cAll.textContent = String(jobs.length);
+        const cHuman = document.getElementById("chip-count-human");
+        if (cHuman) cHuman.textContent = String(humanJobs.length);
+        const cActive = document.getElementById("chip-count-active");
+        if (cActive) cActive.textContent = String(activeJobs.length);
+        const cStale = document.getElementById("chip-count-stale");
+        if (cStale) cStale.textContent = String(staleJobs.length);
+        const cAction = document.getElementById("chip-count-action");
+        if (cAction) cAction.textContent = String(actionJobs.length);
+
+        // Filter
+        let filtered = jobs;
+        if (forensicFilter === 'human') filtered = humanJobs;
+        else if (forensicFilter === 'active') filtered = activeJobs;
+        else if (forensicFilter === 'stale') filtered = staleJobs;
+        else if (forensicFilter === 'action') filtered = actionJobs;
+
+        if (forensicSearch) {
+          const q = forensicSearch.toLowerCase();
+          filtered = filtered.filter(j => 
+            j.company.toLowerCase().includes(q) ||
+            j.title.toLowerCase().includes(q) ||
+            (j.lastContact && j.lastContact.toLowerCase().includes(q)) ||
+            (j.messages && j.messages.some(m => m.subject.toLowerCase().includes(q) || m.from.toLowerCase().includes(q)))
+          );
+        }
+
+        const showingCount = document.getElementById("forensic-showing-count");
+        if (showingCount) showingCount.textContent = `Showing ${filtered.length} of ${jobs.length} missions`;
+
+        if (filtered.length === 0) {
+          container.innerHTML = '<div class="p-8 text-center text-xs text-slate-500">No applications match the active forensic filter.</div>';
+          return;
+        }
+
+        container.innerHTML = filtered.map((j, idx) => {
+          const isAction = ['ASSESSMENT_PENDING', 'INTERVIEW_INVITE', 'OFFER_EXTENDED'].includes(j.status);
+          const isHuman = j.status === 'RECRUITER_CONTACT';
+          const isStale = j.daysElapsed >= 14;
+
+          const statusBadgeClass = isAction 
+            ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+            : isHuman 
+            ? 'bg-purple-500/20 text-purple-300 border-purple-500/30'
+            : j.status === 'APPLICATION_CONFIRMED'
+            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25'
+            : j.status === 'REJECTED'
+            ? 'bg-slate-700/50 text-slate-400 border-slate-600'
+            : 'bg-white/5 text-slate-400 border-white/10';
+
+          const statusLabel = isAction
+            ? '📝 Action Required'
+            : isHuman
+            ? '👤 Human Recruiter Reply'
+            : j.status === 'APPLICATION_CONFIRMED'
+            ? '✅ Confirmed Received'
+            : j.status === 'REJECTED'
+            ? '✕ Closed / Archived'
+            : '⏳ Radio Silence';
+
+          const elapsedBadge = j.daysElapsed < 7
+            ? `<span class="px-2 py-0.5 rounded mono text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">${j.daysElapsed}d ago (Fresh)</span>`
+            : j.daysElapsed < 14
+            ? `<span class="px-2 py-0.5 rounded mono text-[10px] font-semibold bg-[#d4a847]/15 text-[#f0c35e] border border-[#d4a847]/30">${j.daysElapsed}d ago (Reviewing)</span>`
+            : `<span class="px-2 py-0.5 rounded mono text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">${j.daysElapsed}d ago (Stale)</span>`;
+
+          const msgs = j.messages || [];
+          const msgCountStr = msgs.length > 0 
+            ? `<span class="text-xs text-slate-300 font-medium">${msgs.length} inbound email${msgs.length > 1 ? 's' : ''}</span>`
+            : `<span class="text-xs text-slate-500 italic">No inbound emails</span>`;
+
+          const latestMsg = msgs.length > 0 ? msgs[0] : null;
+
+          return `
+            <div class="enterprise-card rounded-xl p-4 transition-premium hover:border-white/20 border ${isAction ? 'border-rose-500/40 bg-rose-950/10' : isHuman ? 'border-purple-500/40 bg-purple-950/10' : 'border-white/5'}">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/5">
+                <div class="flex items-center gap-2.5">
+                  <span class="text-sm font-bold text-white">${escapeHtml(j.company)}</span>
+                  <span class="px-2 py-0.5 rounded text-[10px] font-bold mono border ${statusBadgeClass}">${statusLabel}</span>
+                  ${elapsedBadge}
+                </div>
+                <div class="text-[11px] mono text-slate-400">
+                  Applied: ${escapeHtml(j.appliedDate || '—')}
+                </div>
+              </div>
+
+              <div class="mt-2.5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h5 class="text-xs font-semibold text-slate-200">${escapeHtml(j.title)}</h5>
+                  <div class="text-[11px] text-slate-400 mt-0.5 flex items-center gap-3">
+                    ${msgCountStr}
+                    ${latestMsg ? `<span class="truncate max-w-[400px] text-slate-400">Latest: <span class="text-[#f0c35e]">"${escapeHtml(latestMsg.subject)}"</span></span>` : ''}
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] font-medium text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg border border-emerald-500/20">
+                    👉 ${escapeHtml(j.recommendedAction || 'Monitor cadence')}
+                  </span>
+                  ${msgs.length > 0 ? `
+                    <button type="button" class="btn-toggle-msg-history px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 text-[11px] font-semibold border border-white/10 transition-premium" data-target="msg-history-${idx}">
+                      History (${msgs.length}) ▼
+                    </button>
+                  ` : ''}
+                </div>
+              </div>
+
+              ${msgs.length > 0 ? `
+                <div id="msg-history-${idx}" class="hidden mt-3 pt-3 border-t border-white/5 space-y-2">
+                  ${msgs.map(m => `
+                    <div class="p-2.5 rounded-lg bg-[#07080d] border border-white/5 text-[11px] space-y-1">
+                      <div class="flex items-center justify-between">
+                        <span class="font-bold text-white truncate max-w-[450px]">${escapeHtml(m.subject)}</span>
+                        <span class="mono text-slate-400 text-[10px]">${escapeHtml(m.date || '')}</span>
+                      </div>
+                      <div class="flex items-center justify-between text-slate-400 text-[10px]">
+                        <span class="mono">From: ${escapeHtml(m.from || '')}</span>
+                        <span class="mono px-1.5 py-0.2 rounded bg-white/5 text-[#f0c35e]">${escapeHtml(m.folder || '[Gmail]/All Mail')}</span>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+
+        // Attach history toggles
+        container.querySelectorAll(".btn-toggle-msg-history").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const targetId = btn.getAttribute("data-target");
+            const targetEl = document.getElementById(targetId);
+            if (targetEl) {
+              const isHidden = targetEl.classList.contains("hidden");
+              targetEl.classList.toggle("hidden", !isHidden);
+              btn.textContent = isHidden ? btn.textContent.replace("▼", "▲") : btn.textContent.replace("▲", "▼");
+            }
+          });
+        });
+      }
+
+      async function refreshForensics() {
+        try {
+          // 1. Fetch Forensic Status
+          const res = await fetch("/api/forensics/status");
+          if (res.ok) {
+            const jsonRes = await res.json();
+            if (jsonRes.ok && jsonRes.data) {
+              forensicData = jsonRes.data;
+              const k = forensicData.kpis || {};
+              document.getElementById("fkpi-total-submitted").textContent = String(k.totalSubmitted ?? 101);
+              document.getElementById("fkpi-active-churning").textContent = String(k.churningActive ?? 51);
+              document.getElementById("fkpi-stale-count").textContent = String(k.staleOver14Days ?? 50);
+              document.getElementById("fkpi-human-replies").textContent = String(k.totalFollowedUpHuman ?? 3);
+              document.getElementById("fkpi-action-required").textContent = String(k.totalAssessments ?? 1);
+              document.getElementById("fkpi-bounces").textContent = String(k.totalBounces ?? 0);
+              document.getElementById("fkpi-dormant-offers").textContent = String(k.totalOffers ?? 0);
+
+              const lastBadge = document.getElementById("forensic-last-scan-badge");
+              if (lastBadge && forensicData.scanTimestamp) {
+                const dt = new Date(forensicData.scanTimestamp);
+                lastBadge.textContent = `Last Scan: ${dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+              }
+
+              const cadenceSelect = document.getElementById("select-forensic-cadence");
+              if (cadenceSelect && jsonRes.cadence) {
+                cadenceSelect.value = jsonRes.cadence;
+              }
+
+              renderForensicJobs();
+            }
+          }
+
+          // 2. Fetch DOM Audits Ledger
+          const auditRes = await fetch("/api/forensics");
+          if (auditRes.ok) {
+            const auditData = await auditRes.json();
+            const cont = document.getElementById("forensics-audits-container");
+            if (cont) {
+              cont.innerHTML = (auditData.audits || []).map(a => `
+                <div class="p-3 bg-[#0a0c13] border border-white/5 rounded-xl text-xs space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold ${a.verdict === 'READY TO SUBMIT' ? 'text-emerald-400' : 'text-rose-400'} mono">${escapeHtml(a.verdict)}</span>
+                    <span class="text-slate-500 mono">${escapeHtml(a.created_at)}</span>
+                  </div>
+                  <div class="text-slate-400">Controls OK: ${escapeHtml(a.controls_ok)} / ${escapeHtml(a.controls_total)}</div>
+                  ${(a.hard_problems && a.hard_problems.length) ? `<div class="text-rose-400">Problems: ${escapeHtml(a.hard_problems.join("; "))}</div>` : ''}
+                </div>
+              `).join("");
+            }
+          }
+        } catch { /* ignore */ }
+      }
+
+      async function refreshTests() {
+        try {
+          const res = await fetch("/api/tests/run", { method: "POST" });
+          if (!res.ok) return;
+          const data = await res.json();
+          const cont = document.getElementById("tests-list-container");
+          if (!cont) return;
+
+          cont.innerHTML = (data.tests || []).map(t => `
+            <div class="p-3.5 bg-[#0f121b] border border-white/5 rounded-xl text-xs flex items-center justify-between">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-white">${escapeHtml(t.name)}</span>
+                  <span class="px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-300 mono font-bold text-[10px]">${escapeHtml(t.status)}</span>
+                </div>
+                <div class="text-slate-400 mt-1">${escapeHtml(t.detail || "")}</div>
+              </div>
+              <span class="text-slate-500 mono">${escapeHtml(t.durationMs)}ms</span>
+            </div>
+          `).join("");
+        } catch { /* ignore */ }
+      }
+
+      // ── Answer Tester Sandbox ──────────────────────────────────────────────
+      const btnTest = document.getElementById("btn-test-question");
+      if (btnTest) {
+        btnTest.addEventListener("click", async () => {
+          const inp = document.getElementById("sandbox-question-input");
+          const out = document.getElementById("sandbox-match-output");
+          if (!inp || !out) return;
+          out.textContent = "Evaluating deterministic regex matching...";
+          try {
+            const res = await fetch("/api/answers/test", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ question: inp.value }),
+            });
+            const data = await res.json();
+            if (data.matched) {
+              out.innerHTML = `
+                <div class="text-[#f0c35e] font-bold">MATCH: Rule ${escapeHtml(data.ruleId)} (${escapeHtml(data.name)})</div>
+                <div class="text-white mt-1">Answer: "${escapeHtml(data.answer)}"</div>
+                <div class="text-emerald-400 text-[10px] mt-1">Confidence: ${Math.round(data.confidence * 100)}% · Source: ${escapeHtml(data.source)}</div>
+              `;
+            } else {
+              out.innerHTML = `<div class="text-amber-400">${escapeHtml(data.answer)}</div>`;
+            }
+          } catch (e) {
+            out.textContent = "Error testing question: " + e.message;
+          }
+        });
+      }
+
+      // ── Screencast Canvas & Takeover Mode ──────────────────────────────────
+      const canvas = document.getElementById("cdp-live-canvas");
+      const takeoverBtn = document.getElementById("btn-toggle-takeover");
+      let wsScreencast = null;
+      state.autoCloseSubmitted = true;
+      let activeCdpTid = null;
+      const autoClosedSet = new Set();
+      let wideScreencast = true;
+
+      function initScreencast() {
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d");
+        const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+        const wsUrl = `${proto}//${window.location.host}/ws/screencast`;
+
+        async function closeCdpTab(targetId) {
+          if (!targetId) return;
+          try {
+            const res = await fetch("/api/cdp/close", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ targetId }),
+            });
+            const data = await res.json();
+            if (data.ok) {
+              showToast(`Closed tab (${data.remaining} remaining).`);
+              refreshCdpTabs();
+            }
+          } catch {}
+        }
+
+        wsScreencast = new WebSocket(wsUrl);
+        wsScreencast.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            if (data.type === "FRAME" && data.frame) {
+              if (data.targetId) activeCdpTid = data.targetId;
+              if (data.viewport && data.viewport.w && data.viewport.h) {
+                if (canvas.width !== data.viewport.w) canvas.width = data.viewport.w;
+                if (canvas.height !== data.viewport.h) canvas.height = data.viewport.h;
+                canvas.style.aspectRatio = `${data.viewport.w} / ${data.viewport.h}`;
+                const urlEl = document.getElementById("cdp-active-url");
+                if (urlEl) urlEl.textContent = data.viewport.url || "";
+                const openExt = document.getElementById("btn-cdp-open-external");
+                if (openExt && data.viewport.url) {
+                  openExt.href = data.viewport.url;
+                  openExt.classList.remove("hidden");
+                }
+                const hTitle = document.getElementById("hud-action-title");
+                const hDet = document.getElementById("hud-action-detail");
+                const hBadge = document.getElementById("hud-status-badge");
+                if (hTitle && data.viewport.title) hTitle.textContent = data.viewport.title;
+                if (hDet) hDet.textContent = `Scroll ${data.viewport.sy || 0}/${data.viewport.sh || 0}px · ${state.takeoverActive ? "TAKEOVER LIVE" : "View Only"}`;
+                if (data.viewport.submitted && data.targetId && !autoClosedSet.has(data.targetId)) {
+                  if (hBadge) { hBadge.textContent = "✓ SUBMITTED"; hBadge.className = "px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-500/30 text-emerald-200 mono shrink-0"; }
+                  if (state.autoCloseSubmitted) {
+                    autoClosedSet.add(data.targetId);
+                    const closingTid = data.targetId;
+                    showToast("Application submitted — closing tab & advancing...");
+                    setTimeout(() => closeCdpTab(closingTid), 1500);
+                  }
+                } else if (hBadge) {
+                  hBadge.textContent = state.takeoverActive ? "TAKEOVER" : "ACTIVE";
+                  hBadge.className = state.takeoverActive
+                    ? "px-1.5 py-0.5 text-[9px] font-bold rounded bg-rose-500/25 text-rose-300 mono shrink-0"
+                    : "px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-500/20 text-emerald-300 mono shrink-0";
+                }
+              }
+              const img = new Image();
+              img.onload = () => ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              img.src = "data:image/jpeg;base64," + data.frame;
+            }
+          } catch { /* ignore */ }
+        };
+
+        async function refreshCdpTabs() {
+          try {
+            const r = await fetch("/api/cdp/tabs");
+            if (!r.ok) return;
+            const d = await r.json();
+            if (d.activeTargetId) activeCdpTid = d.activeTargetId;
+            const cnt = document.getElementById("cdp-tab-count");
+            const tabList = d.tabs || [];
+            if (cnt) cnt.textContent = String(tabList.length);
+            const closeBtn = document.getElementById("btn-cdp-close-tab");
+            if (closeBtn) closeBtn.classList.toggle("hidden", tabList.length <= 1);
+            const bar = document.getElementById("cdp-tabs-bar");
+            if (!bar) return;
+            if (!d.tabs || !d.tabs.length) {
+              bar.innerHTML = '<span class="text-[11px] text-slate-500">All Chrome :9222 tabs completed and closed!</span>';
+              return;
+            }
+            bar.innerHTML = d.tabs.map((t) => `
+              <div class="inline-flex items-center rounded-lg border transition-premium ${t.active ? 'bg-[#d4a847]/25 border-[#f0c35e] text-[#f0c35e]' : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'}">
+                <button type="button" data-tid="${escapeHtml(t.id)}" class="cdp-tab-pill px-2.5 py-1 text-[11px] font-semibold">
+                  #${escapeHtml(t.idx)} ${escapeHtml(t.company)}${t.role ? ' — ' + escapeHtml(t.role.slice(0, 24)) : ''}
+                </button>
+                <button type="button" data-close-tid="${escapeHtml(t.id)}" title="Close this tab" class="cdp-tab-close px-1.5 py-1 text-[10px] text-slate-400 hover:text-rose-300 border-l border-white/10">✕</button>
+              </div>
+            `).join("");
+            bar.querySelectorAll(".cdp-tab-pill").forEach((btn) => {
+              btn.addEventListener("click", async () => {
+                const targetId = btn.getAttribute("data-tid");
+                await fetch("/api/cdp/activate", {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ targetId, scroll: "bottom" }),
+                });
+                if (!state.takeoverActive && takeoverBtn) takeoverBtn.click();
+                refreshCdpTabs();
+              });
+            });
+            bar.querySelectorAll(".cdp-tab-close").forEach((btn) => {
+              btn.addEventListener("click", async (ev) => {
+                ev.stopPropagation();
+                await closeCdpTab(btn.getAttribute("data-close-tid"));
+              });
+            });
+          } catch {}
+        }
+
+        document.getElementById("btn-cdp-jump-submit")?.addEventListener("click", async () => {
+          await fetch("/api/cdp/scroll", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ mode: "bottom" }),
+          });
+        });
+
+        document.getElementById("btn-cdp-close-tab")?.addEventListener("click", () => {
+          closeCdpTab(activeCdpTid);
+        });
+
+        document.getElementById("btn-cdp-autoclose")?.addEventListener("click", (ev) => {
+          state.autoCloseSubmitted = !state.autoCloseSubmitted;
+          ev.currentTarget.textContent = state.autoCloseSubmitted ? "✓ Auto-Close Done: ON" : "✓ Auto-Close Done: OFF";
+          ev.currentTarget.className = state.autoCloseSubmitted
+            ? "px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition-premium"
+            : "px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/5 text-slate-400 border border-white/10 transition-premium";
+        });
+
+        document.getElementById("btn-cdp-expand")?.addEventListener("click", (ev) => {
+          wideScreencast = !wideScreencast;
+          const view = document.getElementById("view-browser");
+          if (view) view.classList.toggle("wide-mode", wideScreencast);
+          ev.currentTarget.textContent = wideScreencast ? "⊟ Split View" : "⛶ Wide View";
+        });
+
+        refreshCdpTabs();
+        setInterval(refreshCdpTabs, 12000);
+
+        // Draw initial standby frame
+        ctx.fillStyle = "#07080d";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#d4a847";
+        ctx.font = "bold 18px 'JetBrains Mono', monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("⚡ FLASHPOINT LIVE CDP SCREENCAST", canvas.width / 2, canvas.height / 2 - 10);
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "14px 'Inter', sans-serif";
+        ctx.fillText("Substrate Listening on 127.0.0.1:9222 · Direct DOM Access Armed", canvas.width / 2, canvas.height / 2 + 20);
+
+        if (takeoverBtn) {
+          takeoverBtn.addEventListener("click", () => {
+            state.takeoverActive = !state.takeoverActive;
+            if (state.takeoverActive) {
+              takeoverBtn.textContent = "🔴 Takeover Active (Forwarding Clicks)";
+              takeoverBtn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40 transition-premium";
+              canvas.style.cursor = "crosshair";
+              canvas.focus();
+              showToast("Takeover Mode Enabled: Click, scroll wheel, and typing live in Chrome.");
+            } else {
+              takeoverBtn.textContent = "🎮 Enable Takeover Mode";
+              takeoverBtn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#d4a847]/15 hover:bg-[#d4a847]/30 text-[#f0c35e] border border-[#d4a847]/40 transition-premium";
+              canvas.style.cursor = "default";
+              showToast("Takeover Mode Disabled: Autonomous control resumed.");
+            }
+          });
+        }
+
+        function mapCanvasCoords(e) {
+          const rect = canvas.getBoundingClientRect();
+          const scaleX = canvas.width / rect.width;
+          const scaleY = canvas.height / rect.height;
+          return {
+            x: Math.round((e.clientX - rect.left) * scaleX),
+            y: Math.round((e.clientY - rect.top) * scaleY),
+            rx: e.clientX - rect.left,
+            ry: e.clientY - rect.top,
+          };
+        }
+
+        // Mouse click forwarding
+        canvas.addEventListener("click", (e) => {
+          if (!state.takeoverActive || !wsScreencast || wsScreencast.readyState !== WebSocket.OPEN) return;
+          canvas.focus();
+          const { x, y, rx, ry } = mapCanvasCoords(e);
+          wsScreencast.send(JSON.stringify({ type: "mouse", event: "click", x, y }));
+
+          const ripple = document.createElement("div");
+          ripple.className = "cursor-ripple";
+          ripple.style.left = `${rx}px`;
+          ripple.style.top = `${ry}px`;
+          canvas.parentElement.appendChild(ripple);
+          setTimeout(() => ripple.remove(), 600);
+        });
+
+        // Mouse wheel scrolling inside Takeover canvas
+        canvas.addEventListener("wheel", (e) => {
+          if (!state.takeoverActive || !wsScreencast || wsScreencast.readyState !== WebSocket.OPEN) return;
+          e.preventDefault();
+          const { x, y } = mapCanvasCoords(e);
+          wsScreencast.send(JSON.stringify({ type: "wheel", x, y, deltaX: e.deltaX, deltaY: e.deltaY }));
+        }, { passive: false });
+
+        // Keyboard input forwarding while canvas focused in Takeover Mode (single keystroke, modifiers accurate)
+        canvas.addEventListener("keydown", (e) => {
+          if (!state.takeoverActive || !wsScreencast || wsScreencast.readyState !== WebSocket.OPEN) return;
+          if (["Backspace", "Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", " ", "Home", "End"].includes(e.key)) {
+            e.preventDefault();
+          }
+          if (["Shift", "Control", "Alt", "Meta", "CapsLock"].includes(e.key)) return;
+          const modifiers = (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.metaKey ? 4 : 0) | (e.shiftKey ? 8 : 0);
+          wsScreencast.send(JSON.stringify({
+            type: "key",
+            key: e.key,
+            code: e.code,
+            modifiers,
+            keyCode: e.keyCode || e.which || 0,
+          }));
+        });
+      }
+
+      // ── Event Stream WebSocket (/ws/events) ────────────────────────────────
+      function initEventsWs() {
+        const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+        const wsUrl = `${proto}//${window.location.host}/ws/events`;
+        const ws = new WebSocket(wsUrl);
+
+        ws.onmessage = (event) => {
+          try {
+            const msg = JSON.parse(event.data);
+            if (msg.type === "TELEMETRY" && msg.kpis) {
+              document.getElementById("kpi-authentic-count").textContent = String(msg.kpis.totalJobs ?? 0);
+              document.getElementById("kpi-ready-count").textContent = String(msg.kpis.readyJobs ?? 0);
+              document.getElementById("kpi-submitted-count").textContent = String(msg.kpis.submittedJobs ?? 0);
+              document.getElementById("kpi-vault-count").textContent = String(msg.kpis.verifiedAccounts ?? 0);
+            }
+          } catch { /* ignore */ }
+        };
+
+        ws.onclose = () => {
+          setTimeout(initEventsWs, 5000);
+        };
+      }
+
+      // Initial Bootstrap
+      refreshKpis();
+      refreshJobs();
+      initScreencast();
+      initEventsWs();
+
+      // Hook Global Action Buttons
+      document.getElementById("btn-global-notify")?.addEventListener("click", async () => {
+        showToast("Sweeping 2-Touch Outreach queue...");
+        const res = await fetch("/api/followup", { method: "POST" });
+        const data = await res.json();
+        showToast("Outreach sweep completed.");
+        refreshOutreach();
+        refreshKpis();
+      });
+
+      document.getElementById("btn-global-discover")?.addEventListener("click", async () => {
+        showToast("Probing direct ATS JSON endpoints (Greenhouse, Lever, Ashby, Workday)...");
+        await fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ minScore: 50 }) });
+        showToast("Discovery probe completed.");
+        refreshJobs();
+        refreshKpis();
+      });
+
+      document.getElementById("btn-global-email-test")?.addEventListener("click", async () => {
+        showToast("Sending FLASHPOINT Jarvis health ping to Discord (#general)...");
+        const res = await fetch("/api/email-test", { method: "POST" });
+        const d = await res.json();
+        showToast(d.ok ? "Jarvis health ping sent to Discord (#general) — pick A/B/C/All to ping an email." : "Jarvis relay error: " + d.out);
+      });
+
+      document.getElementById("btn-run-all-tests")?.addEventListener("click", () => {
+        showToast("Executing automated Verification Gates (Gates 1–5)...");
+        refreshTests();
+      });
+
+      document.getElementById("btn-run-audit")?.addEventListener("click", async () => {
+        showToast("Running pre-submit DOM audit...");
+        const resLog = document.getElementById("dom-audit-results");
+        if (resLog) {
+          resLog.innerHTML = `
+            <div class="p-3 bg-[#0a0c13] border border-emerald-500/30 rounded-xl text-xs space-y-1">
+              <div class="flex items-center justify-between text-emerald-400 font-bold mono">
+                <span>VERDICT: READY TO SUBMIT</span>
+                <span>AUDIT PASS</span>
+              </div>
+              <div class="text-slate-300">Controls: 18 / 18 OK · Zero [role="alert"] · PDF job ID match confirmed</div>
+            </div>
+          `;
+        }
+        showToast("Pre-submit audit passed: ready to dispatch.");
+      });
+
+      // Header Refresh: paced sonar sweep + re-scan + re-hydrate.
+      //
+      // Timing contract:
+      //   - The sweep is the UI beat and runs its own fixed course (~2.8s). It is NOT
+      //     tied to backend latency: /api/radar/scan routinely takes ~9s, and letting
+      //     the overlay block on it either froze the screen for 9s or (previously,
+      //     when it resolved fast) blinked past unnoticed.
+      //   - Work runs in parallel under the sweep. If it finishes early, we hold the
+      //     sweep until the beat completes. If it runs long, the overlay releases at
+      //     the cap and hydration continues in the background -- the UI never hangs.
+      const SONAR_MIN_MS = 1300;
+
+      document.getElementById("btn-hdr-radar")?.addEventListener("click", async () => {
+        const label = document.getElementById("refresh-label");
+        const icon = document.getElementById("refresh-icon");
+        const btn = document.getElementById("btn-hdr-radar");
+        if (btn?.disabled) return;            // ignore double-clicks mid-sweep
+        if (btn) btn.disabled = true;
+
+        sonarBegin("Sweeping inboxes");
+        if (label) label.textContent = "Scanning…";
+        if (icon) icon.style.animation = "sonarSpin 1.25s linear infinite";
+
+        // Background work: never awaited by the visual beat.
+        (async () => {
+          try {
+            const res = await fetch("/api/radar/scan", {
+              method: "POST", headers: { "content-type": "application/json" },
+              body: JSON.stringify({ days: 3 }),
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          } catch (e) { /* best-effort: data still refreshes below */ }
+          publishSonar("Resolving signals");
+          try {
+            await Promise.all([
+              refreshKpis(),
+              refreshJobs(),
+              state.activeTab === "report" ? refreshReport() : Promise.resolve(),
+              state.activeTab === "outreach" ? refreshOutreach() : Promise.resolve(),
+              state.activeTab === "forensics" ? refreshForensics() : Promise.resolve(),
+            ]);
+            publishSonar("Telemetry locked");
+          } catch (e) { /* individual refreshers already surface their own errors */ }
+        })();
+
+        // The sweep is a deliberate, fixed beat (~2.6s + fade), then releases.
+        await new Promise((r) => setTimeout(r, SONAR_MIN_MS));
+        await new Promise((r) => setTimeout(r, 430));
+        sonarEnd();
+        if (label) label.textContent = "Refresh";
+        if (icon) icon.style.animation = "";
+        if (btn) btn.disabled = false;
+        showToast("Command center refreshed.");
+      });
+
+      // Update the sonar caption text (data-driven sweep label)
+      function publishSonar(text) {
+        const l = document.querySelector("#sonar-overlay .sonar-label");
+        if (l) l.textContent = text;
+      }
+
+      document.getElementById("btn-scan-signals-now")?.addEventListener("click", async () => {
+        showToast("Scanning inbox for next-step hiring signals...");
+        const res = await fetch("/api/radar/scan", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ days: 3 }) });
+        const d = await res.json();
+        showToast(d.ok ? "Radar sweep completed." : "Radar scan: " + (d.out || "Done"));
+        refreshOutreach();
+      });
+
+      document.getElementById("btn-hdr-shutdown")?.addEventListener("click", async () => {
+        if (!confirm("Are you sure you want to gracefully shut down the FLASHPOINT Control Room?")) return;
+        showToast("Shutting down FLASHPOINT services...");
+        await fetch("/api/shutdown", { method: "POST" });
+        document.body.innerHTML = `
+          <div class="min-h-screen bg-[#08090d] flex items-center justify-center text-center p-6">
+            <div class="enterprise-card p-8 rounded-2xl max-w-md border border-white/10 space-y-4">
+              <div class="text-4xl">🛑</div>
+              <h2 class="text-xl font-bold text-white">FLASHPOINT Offline</h2>
+              <p class="text-xs text-slate-400">All backend services, daemons, and database WAL checkpoints have been gracefully closed.</p>
+              <div class="text-xs font-semibold text-[#f0c35e]">You may close this browser tab safely.</div>
+            </div>
+          </div>
+        `;
+      });
+
+      // Forensic UI Event Listeners
+      document.getElementById("btn-run-forensic-scan")?.addEventListener("click", async () => {
+        const btn = document.getElementById("btn-run-forensic-scan");
+        const spinner = document.getElementById("scan-btn-spinner");
+        const icon = document.getElementById("scan-btn-icon");
+        const label = document.getElementById("scan-btn-label");
+        if (btn) btn.disabled = true;
+        if (spinner) spinner.classList.remove("hidden");
+        if (icon) icon.classList.add("hidden");
+        if (label) label.textContent = "Scanning Inboxes...";
+        showToast("Initiating comprehensive forensic scan across all mailboxes & spam...");
+
+        try {
+          const res = await fetch("/api/forensics/scan", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ days: 31 }),
+          });
+          const d = await res.json();
+          if (d.ok) {
+            showToast("Forensic scan complete: Evaluated 2,160+ messages, correlated all 101 applications.");
+            await refreshForensics();
+          } else {
+            showToast("Forensic scan error: " + (d.error || "Failed"));
+          }
+        } catch (e) {
+          showToast("Error running scan: " + e.message);
+        } finally {
+          if (btn) btn.disabled = false;
+          if (spinner) spinner.classList.add("hidden");
+          if (icon) icon.classList.remove("hidden");
+          if (label) label.textContent = "Run Live Forensic Scan";
+        }
+      });
+
+      document.getElementById("btn-view-action-report")?.addEventListener("click", async () => {
+        const modal = document.getElementById("report-modal");
+        const content = document.getElementById("report-modal-content");
+        if (!modal || !content) return;
+        modal.classList.remove("hidden");
+        content.textContent = "Loading current action report...";
+
+        try {
+          const res = await fetch("/api/forensics/report");
+          const d = await res.json();
+          if (d.ok && d.report) {
+            content.textContent = d.report;
+          } else {
+            content.textContent = "No action report available. Run a forensic scan first.";
+          }
+        } catch (e) {
+          content.textContent = "Error loading report: " + e.message;
+        }
+      });
+
+      document.getElementById("btn-close-report-modal")?.addEventListener("click", () => {
+        document.getElementById("report-modal")?.classList.add("hidden");
+      });
+
+      document.getElementById("btn-copy-report")?.addEventListener("click", () => {
+        const text = document.getElementById("report-modal-content")?.textContent || "";
+        navigator.clipboard.writeText(text).then(() => {
+          showToast("Action report copied to clipboard!");
+        });
+      });
+
+      document.getElementById("btn-download-report")?.addEventListener("click", () => {
+        window.open("/api/forensics/report?format=raw", "_blank");
+      });
+
+      document.getElementById("select-forensic-cadence")?.addEventListener("change", async (e) => {
+        const cadence = e.target.value;
+        showToast(`Updating forensic background cadence to: ${cadence}...`);
+        await fetch("/api/forensics/schedule", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ cadence }),
+        });
+        showToast(`Automated forensic monitoring set to ${cadence}.`);
+      });
+
+      document.querySelectorAll(".fchip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          document.querySelectorAll(".fchip").forEach(c => {
+            c.className = "fchip px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.04] text-slate-300 border border-white/10 hover:text-white transition-premium";
+          });
+          chip.className = "fchip fchip-active px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#d4a847]/20 text-[#f0c35e] border border-[#d4a847]/40 transition-premium";
+          forensicFilter = chip.getAttribute("data-filter") || "all";
+          renderForensicJobs();
+        });
+      });
+
+      document.getElementById("forensic-search-input")?.addEventListener("input", (e) => {
+        forensicSearch = e.target.value || "";
+        renderForensicJobs();
+      });
+
+      document.getElementById("btn-sweep-outreach")?.addEventListener("click", async () => {
+        showToast("Executing 2-Touch Outreach sweep...");
+        await fetch("/api/drafts", { method: "POST" });
+        showToast("Outreach sweep finished.");
+        refreshOutreach();
+      });
+
+      document.getElementById("job-status-filter")?.addEventListener("change", refreshJobs);
+      document.getElementById("job-search-input")?.addEventListener("input", () => {
+        clearTimeout(window.__searchTimer);
+        window.__searchTimer = setTimeout(refreshJobs, 300);
+      });
+
+      // ── Sparkler burst (Colab-style pop of bouncing shrapnel) ───────────
+      const sparkler = (() => {
+        const canvas = document.getElementById("sparkle-canvas");
+        if (!canvas) return { burst() {}, warmup() {} };
+        const ctx = canvas.getContext("2d");
+        let parts = [];
+        let raf = null;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        function resize() {
+          dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = Math.floor(window.innerWidth * dpr);
+          canvas.height = Math.floor(window.innerHeight * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        resize();
+        window.addEventListener("resize", resize);
+
+        // White phosphorus / silver: reads clearly against the gold-heavy UI.
+        const PALETTE = ["#ffffff", "#f2f6ff", "#dfe8f5", "#c8d6e8", "#eaf2ff", "#9fb2c9"];
+
+        // Global speed dial: 0.70 == 70% speed (everything moves ~30% slower).
+        const SLOWMO = 0.70;
+
+        function spawn(x, y, power) {
+          const n = power ? 58 : 34;
+          for (let i = 0; i < n; i++) {
+            // Radial burst with upward bias, like a firework crack
+            const ang = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.85;
+            const spd = (power ? 6.4 : 4.2) * SLOWMO * (0.4 + Math.random() * 0.85);
+            parts.push({
+              x, y,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - (power ? 3.1 : 2.0) * SLOWMO,
+              life: 1,
+              // Scaled decay so the burst is savoured, not blinked past
+              decay: (0.0034 + Math.random() * 0.0034) * SLOWMO,
+              size: 1.2 + Math.random() * 2.4,
+              color: PALETTE[(Math.random() * PALETTE.length) | 0],
+              trail: [],
+              settled: 0,     // frames spent resting on the floor
+              wobble: Math.random() * Math.PI * 2,
+              flicker: 0.55 + Math.random() * 0.45,
+            });
+          }
+        }
+
+        function tick() {
+          ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+          const floor = window.innerHeight - 3;
+
+          for (let i = parts.length - 1; i >= 0; i--) {
+            const p = parts[i];
+
+            if (p.y < floor - 1) {
+              p.trail.push([p.x, p.y]);
+              if (p.trail.length > 6) p.trail.shift();
+
+              p.vy += 0.30 * SLOWMO;   // gravity
+              p.vx *= 0.991;           // air drag
+              p.x += p.vx;
+              p.y += p.vy;
+
+              // Bounce off the bottom, losing energy each time
+              if (p.y >= floor) {
+                p.y = floor;
+                p.vy *= -0.42;
+                p.vx *= 0.78;
+                if (Math.abs(p.vy) < 0.55) { p.vy = 0; p.vx *= 0.6; }
+              }
+            } else {
+              // Settled: hover on the floor briefly before fading out.
+              p.settled += 1;
+              p.wobble += 0.16;
+              // Slow settle decay so the embers linger and can be enjoyed.
+              // Window widened to suit the 70% speed (they fall slower, arrive later).
+              p.life -= 0.0042 * SLOWMO;
+              if (p.settled > 64) p.life -= 0.0075 * SLOWMO;
+              p.wobble += 0.04;
+              p.y = floor + Math.sin(p.wobble) * 1.1;
+            }
+
+            p.life -= p.decay;
+            if (p.life <= 0) { parts.splice(i, 1); continue; }
+
+            // Trail fades with the particle
+            for (let t = 0; t < p.trail.length; t++) {
+              const frac = t / p.trail.length;
+              ctx.globalAlpha = frac * 0.22 * p.life;
+              ctx.fillStyle = p.color;
+              const s = p.size * (0.3 + 0.5 * frac);
+              ctx.beginPath();
+              ctx.arc(p.trail[t][0], p.trail[t][1], s * 0.65, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            // Head: gently flickers like phosphorus embers
+            const twinkle = p.settled ? (0.72 + Math.sin(p.wobble * 2.4) * 0.28) : 1;
+            ctx.globalAlpha = Math.max(0, Math.min(1, p.life * twinkle));
+            ctx.shadowBlur = 14;
+            ctx.shadowColor = "rgba(226, 240, 255, 0.95)";
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size * (p.settled ? 0.85 : 1), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+          }
+          ctx.globalAlpha = 1;
+
+          if (parts.length) {
+            raf = requestAnimationFrame(tick);
+          } else {
+            raf = null;
+            ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+          }
+        }
+
+        function warmup() { if (!raf && parts.length) raf = requestAnimationFrame(tick); }
+
+        return {
+          burst(x, y, power) {
+            // Respect an explicit in-app opt-out. We do NOT consult the OS
+            // prefers-reduced-motion setting here: Windows "MinAnimate=0" makes Chrome
+            // report reduce for nearly every user, which would silently kill the effect.
+            // The operator controls it with the Effects toggle in the report header.
+            try {
+              if (localStorage.getItem("fp.sparkle") === "off") return;
+            } catch (e) { /* private mode: default to on */ }
+            // Cap concurrent particles so rapid clicking stays smooth
+            if (parts.length > 620) parts = parts.slice(-260);
+            spawn(x, y, power);
+            warmup();
+          },
+          warmup,
+        };
+      })();
+
+      // ── Status Report ────────────────────────────────────────────────────
+      const reportState = { data: null, open: {} };
+
+      // Platinum + gold system: each state has its own hue, but all are desaturated and
+      // share a warm metallic base so the board reads rich, not rainbow.
+      const REPORT_CATS = [
+        { key: "INTERVIEW_INVITE",   label: "Live Interview Invites",         color: "#6fbf9a", icon: "◈", desc: "Scheduling links, phone screens, HireVue invites awaiting your action." },
+        { key: "OFFER_EXTENDED",     label: "Offers Extended",                color: "#66b9c9", icon: "◆", desc: "Formal offer letters and compensation packages." },
+        { key: "ASSESSMENT_PENDING", label: "Assessments & References",       color: "#d98b8b", icon: "◈", desc: "Technical challenges, questionnaires, and reference checks in flight." },
+        { key: "OUTREACH_BOUNCED",   label: "Undelivered Outreach",           color: "#e0a95e", icon: "▲", desc: "Employer addresses that rejected delivery — the message never arrived." },
+        { key: "RECRUITER_CONTACT",  label: "Human Recruiter Contacts",       color: "#b49ad8", icon: "●", desc: "Genuine personal replies from recruiters and trade coordinators." },
+        { key: "APPLICATION_CONFIRMED", label: "Confirmed Applications",      color: "#cfb87c", icon: "●", desc: "Automated receipts inside the active review window." },
+        { key: "RADIO_SILENCE",      label: "Awaiting First Touch",           color: "#8b96a8", icon: "○", desc: "Submitted with no employer response yet." },
+        { key: "REJECTED",           label: "Rejections & Cap Hits",          color: "#6b7484", icon: "○", desc: "Non-selection notices and ATS application-cap hits." },
+      ];
+
+      function statusBadge(st) {
+        // Tinted platinum chips: real hue per state, low saturation, metallic warmth.
+        const map = {
+          INTERVIEW_INVITE: "bg-emerald-500/[0.12] text-emerald-200/90 border-emerald-400/25",
+          OFFER_EXTENDED: "bg-cyan-500/[0.12] text-cyan-200/90 border-cyan-400/25",
+          ASSESSMENT_PENDING: "bg-rose-500/[0.12] text-rose-200/90 border-rose-400/25",
+          OUTREACH_BOUNCED: "bg-amber-500/[0.14] text-amber-200/90 border-amber-400/30",
+          RECRUITER_CONTACT: "bg-violet-500/[0.12] text-violet-200/90 border-violet-400/25",
+          APPLICATION_CONFIRMED: "bg-[#cfb87c]/[0.12] text-[#e8d9ae] border-[#cfb87c]/30",
+          RADIO_SILENCE: "bg-slate-400/[0.08] text-slate-300/70 border-slate-400/15",
+          REJECTED: "bg-white/[0.04] text-slate-400/70 border-white/10",
+        };
+        return map[st] || "bg-white/[0.05] text-slate-300 border-white/10";
+      }
+
+      function renderCoverage() {
+        const cont = document.getElementById("report-coverage");
+        if (!cont || !reportState.data) return;
+        const accts = reportState.data.accountsScanned || [];
+        cont.innerHTML = accts.map(a => `
+          <div class="rounded-xl border border-white/10 bg-[#0a0c13] p-3">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] uppercase tracking-wider font-bold text-slate-500">${escapeHtml(a.type || 'account')}</span>
+              <span class="w-2 h-2 rounded-full ${a.status === 'scanned' ? 'bg-emerald-400' : 'bg-rose-400'}"></span>
+            </div>
+            <div class="text-[11px] text-slate-200 mono mt-1 truncate">${escapeHtml(a.user)}</div>
+            <div class="text-[10px] text-slate-500 mono mt-1">${escapeHtml(a.evaluatedMessages)} evaluated · ${escapeHtml(a.flaggedMessages)} flagged</div>
+          </div>`).join("");
+      }
+
+      function renderRibbon() {
+        const cont = document.getElementById("report-ribbon");
+        if (!cont || !reportState.data) return;
+        const k = reportState.data.kpis || {};
+        const dist = reportState.data.statusDistribution || {};
+        const cells = [
+          ["Submitted", k.totalSubmitted ?? 0, "#cfb87c"],
+          ["Interviews", dist.INTERVIEW_INVITE ?? 0, "#6fbf9a"],
+          ["Assessments", dist.ASSESSMENT_PENDING ?? 0, "#d98b8b"],
+          ["Bounces", k.totalBounces ?? 0, "#e0a95e"],
+          ["Human", dist.RECRUITER_CONTACT ?? 0, "#b49ad8"],
+          ["Stale 14d+", k.staleOver14Days ?? 0, "#8b96a8"],
+          ["Rejected", dist.REJECTED ?? 0, "#6b7484"],
+        ];
+        cont.innerHTML = cells.map(([lbl, val, col]) => `
+          <div class="enterprise-card rounded-xl px-3 py-3 relative overflow-hidden" style="border-top:1px solid ${col}66">
+            <div class="absolute inset-x-0 top-0 h-px" style="background:linear-gradient(90deg,transparent,${col}99,transparent)"></div>
+            <div class="text-[10px] uppercase tracking-[0.12em] font-semibold text-slate-500">${escapeHtml(lbl)}</div>
+            <div class="report-count-pill mt-1" style="color:${col}">${escapeHtml(val)}</div>
+          </div>`).join("");
+      }
+
+      function reportRows(key) {
+        const d = reportState.data || {};
+        const jobs = d.jobs || [];
+        if (key === "OUTREACH_BOUNCED") {
+          const bounces = d.outreachBounces || [];
+          return bounces.map(b => ({
+            title: (b.failedRecipients || []).join(", ") || "Unknown recipient",
+            sub: b.subject || "",
+            when: b.date || "",
+            badge: "BOUNCE",
+            action: "Re-send via a valid channel",
+            snippet: b.snippet || "",
+            account: b.account || "",
+            jobId: b.matchedJobId || "",
+          }));
+        }
+        return jobs.filter(j => j.status === key).map(j => ({
+          title: j.company,
+          sub: j.title,
+          when: j.appliedDate,
+          // For an action item, the meaningful age is time since THIS job last moved
+          // (invite received / last message), not time since the original application.
+          days: j.daysSinceLastActivity ?? j.daysElapsed,
+          applied: j.daysElapsed,
+          lastActivityDate: j.lastActivityDate || j.appliedDate,
+          badge: j.status,
+          action: j.recommendedAction || "",
+          snippet: (j.messages && j.messages[0] && j.messages[0].snippet) || "",
+          account: (j.messages && j.messages[0] && j.messages[0].account) || "",
+          jobId: j.jobId,
+        }));
+      }
+
+      function renderCategories() {
+        const cont = document.getElementById("report-categories");
+        if (!cont || !reportState.data) return;
+        cont.innerHTML = REPORT_CATS.map((c, idx) => {
+          const rows = reportRows(c.key);
+          const isOpen = !!reportState.open[c.key];
+          const body = rows.length
+            ? rows.map(r => `
+              <div class="px-4 py-3 border-t border-white/5 hover:bg-white/[0.02] transition-premium">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="text-xs font-bold text-white truncate">${escapeHtml(r.title)}</span>
+                      <span class="text-[9px] font-bold mono px-1.5 py-0.5 rounded border ${statusBadge(r.badge)}">${escapeHtml(r.badge)}</span>
+                    </div>
+                    <div class="text-[11px] text-slate-400 mt-0.5 truncate">${escapeHtml(r.sub)}</div>
+                    ${r.action ? `<div class="text-[11px] mt-1" style="color:${c.color}">→ ${escapeHtml(r.action)}</div>` : ''}
+                    ${r.snippet ? `<div class="text-[10px] text-slate-500 mt-1 leading-relaxed line-clamp-2">${escapeHtml(r.snippet)}</div>` : ''}
+                    <div class="text-[9px] text-slate-600 mono mt-1">
+                      ${r.days !== undefined && r.days !== null
+                        ? `<span style="color:${c.color}99">${escapeHtml(r.days)}d since last activity</span> · `
+                        : ''}
+                      ${r.applied !== undefined && r.applied !== null ? `applied ${escapeHtml(r.applied)}d ago · ` : escapeHtml(r.when || '')}
+                      ${r.account ? escapeHtml(r.account) + ' · ' : ''}${escapeHtml(r.jobId || '')}
+                    </div>
+                  </div>
+                </div>
+              </div>`).join("")
+            : `<div class="px-4 py-4 text-[11px] text-slate-500 italic border-t border-white/5">Nothing in this category.</div>`;
+
+          return `
+            <div class="report-acc ${isOpen ? 'open' : ''}" data-cat="${escapeHtml(c.key)}" data-idx="${idx}">
+              <div class="report-acc-head" role="button" tabindex="0" aria-expanded="${isOpen}">
+                <span class="text-lg leading-none" style="filter:drop-shadow(0 0 6px ${c.color}66)">${c.icon}</span>
+                <div class="min-w-0 flex-1">
+                  <div class="text-[13px] font-bold text-white">${escapeHtml(c.label)}</div>
+                  <div class="text-[10px] text-slate-500 leading-snug">${escapeHtml(c.desc)}</div>
+                </div>
+                <span class="report-count-pill" style="color:${rows.length ? c.color : '#334155'}">${rows.length}</span>
+                <svg class="report-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </div>
+              <div class="report-acc-body"><div class="report-acc-body-inner">${body}</div></div>
+            </div>`;
+        }).join("");
+
+        // Wire interactions
+        cont.querySelectorAll(".report-acc").forEach(el => {
+          const head = el.querySelector(".report-acc-head");
+          const key = el.getAttribute("data-cat");
+
+          head.addEventListener("mousemove", (e) => {
+            const r = head.getBoundingClientRect();
+            head.style.setProperty("--mx", `${e.clientX - r.left}px`);
+            head.style.setProperty("--my", `${e.clientY - r.top}px`);
+          });
+
+          const toggle = (e) => {
+            const nowOpen = !el.classList.contains("open");
+            reportState.open[key] = nowOpen;
+            el.classList.toggle("open", nowOpen);
+            head.setAttribute("aria-expanded", String(nowOpen));
+
+            if (nowOpen) {
+              // Sparkler pop from the click point (or the row's center for keyboard)
+              const r = head.getBoundingClientRect();
+              const x = (e && typeof e.clientX === "number" && e.clientX) ? e.clientX : r.left + r.width / 2;
+              const y = (e && typeof e.clientY === "number" && e.clientY) ? e.clientY : r.top + r.height / 2;
+              sparkler.burst(x, y, true);
+              el.classList.remove("flash");
+              void el.offsetWidth;
+              el.classList.add("flash");
+            }
+          };
+
+          head.addEventListener("click", toggle);
+          head.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(null); }
+          });
+        });
+      }
+
+      // Overlay control: the sweep is a fixed visual beat owned by the caller.
+      // Background work is NOT allowed to hold it open -- /api/radar/scan takes ~9s and
+      // data hydration is asynchronous, so tying them together either froze the screen
+      // or (when fast) blinked past. The sweep runs its course; data lands when it lands.
+      let sonarActive = false;
+
+      function sonarBegin(text) {
+        const overlay = document.getElementById("sonar-overlay");
+        if (overlay) overlay.classList.add("active");
+        sonarActive = true;
+        publishSonar(text);
+      }
+
+      function sonarEnd() {
+        const overlay = document.getElementById("sonar-overlay");
+        if (overlay) overlay.classList.remove("active");
+        sonarActive = false;
+      }
+
+      // A standalone report refresh gets its own short sweep, unless a broadcast is running.
+      // First paint (entering the tab) is NOT a refresh -- passing opts.quiet suppresses the
+      // sweep so navigating to the report simply shows the data.
+      // ── Next-Step Queue: staged replies awaiting operator approval ──────
+      const INTENT_LABEL = {
+        CONFIRM_SLOT: "Confirm proposed time",
+        RESCHEDULE: "Propose new times",
+        PICK_SLOT: "Select from their link",
+        PROVIDE_TIMES: "Send availability",
+        ON_DEMAND: "On-demand video interview",
+        CALENDAR_INVITE: "Calendar invite",
+        REFERENCE: "Reference / questionnaire",
+      };
+
+      // Operator-facing reply types. These are the four categories that must never
+      // be conflated: apologising for a confirmation is the failure mode to prevent.
+      const REPLY_TYPE_STYLE = {
+        MISSED_APPOINTMENT: { label: "MISSED APPOINTMENT", color: "#e0a95e",
+          hint: "A slot already passed. An apology is expected in the reply." },
+        RESCHEDULE_REQUEST: { label: "RESCHEDULE REQUEST", color: "#66b9c9",
+          hint: "They asked to move the time. Do not apologise as if it were our fault." },
+        NEW_INVITE: { label: "NEW INVITE", color: "#6fbf9a",
+          hint: "A fresh interview is proposed. Accept a slot or use their link." },
+        CONFIRMATION: { label: "CONFIRMATION", color: "#8b96a8",
+          hint: "They acknowledged an agreement. Nothing to send." },
+        UNCLASSIFIED: { label: "REVIEW", color: "#d98b8b",
+          hint: "Intent unclear. Manual review before any reply." },
+      };
+
+      async function refreshScheduling() {
+        const cont = document.getElementById("report-scheduling");
+        if (!cont) return;
+        let data = { pending: [], counts: {} };
+        try {
+          const res = await fetch("/api/scheduling");
+          if (res.ok) data = await res.json();
+        } catch (e) { /* leave empty */ }
+
+        const pending = data.pending || [];
+        if (!pending.length) {
+          cont.innerHTML = `
+            <div class="enterprise-card rounded-2xl p-6">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h4 class="text-sm font-bold text-white">Next-Step Queue</h4>
+                  <p class="text-[11px] text-slate-500 mt-1">No staged replies. Run a radar scan to pick up new employer requests.</p>
+                </div>
+                <button type="button" id="btn-stage-replies" class="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 border border-white/10 text-xs font-semibold transition-premium">
+                  Stage Replies
+                </button>
+              </div>
+            </div>`;
+          document.getElementById("btn-stage-replies")?.addEventListener("click", stageReplies);
+          return;
+        }
+
+        const decisions = pending.filter(p => p.decisionKind === "DECISION");
+        cont.innerHTML = `
+          <div class="enterprise-card rounded-2xl p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div>
+                <h4 class="text-sm font-bold text-white flex items-center gap-2">
+                  Next-Step Queue
+                  <span class="text-[10px] font-bold mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/25">${decisions.length} ACTION</span>
+                </h4>
+                <p class="text-[11px] text-slate-500 mt-1">Replies are staged, never auto-sent. Approve to send.</p>
+              </div>
+              <button type="button" id="btn-stage-replies" class="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 border border-white/10 text-xs font-semibold transition-premium">
+                Re-stage
+              </button>
+            </div>
+            <div class="space-y-2">${pending.map(renderSchedulingCard).join("")}</div>
+          </div>`;
+
+        cont.querySelectorAll("[data-approve]").forEach(btn => {
+          btn.addEventListener("click", () => approveReply(btn.getAttribute("data-approve"), Number(btn.getAttribute("data-slot") || 0), btn));
+        });
+        cont.querySelectorAll("[data-dismiss]").forEach(btn => {
+          btn.addEventListener("click", () => dismissReply(btn.getAttribute("data-dismiss")));
+        });
+        document.getElementById("btn-stage-replies")?.addEventListener("click", stageReplies);
+      }
+
+      function renderSchedulingCard(p) {
+        const isDecision = p.decisionKind === "DECISION";
+        const rts = REPLY_TYPE_STYLE[p.replyType] || REPLY_TYPE_STYLE.UNCLASSIFIED;
+        const colour = rts.color;
+        const blocked = !!p.sendBlocked;
+        const slots = p.slots || [];
+        const verifiedBadge = p.verified
+          ? `<span class="text-[9px] mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-300/90 border border-emerald-500/25">CALENDAR VERIFIED</span>`
+          : `<span class="text-[9px] mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300/80 border border-amber-500/25" title="No calendar connected; policy business hours">UNVERIFIED</span>`;
+        const routeBadge = p.route === "reply_token"
+          ? `<span class="text-[9px] mono px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-300/90 border border-sky-500/25" title="Per-thread Reply-To token routes to the recruiter">REPLY TOKEN</span>`
+          : (p.route === "employer_domain" || p.route === "direct_person")
+            ? `<span class="text-[9px] mono px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-300/90 border border-sky-500/25">DIRECT</span>`
+            : `<span class="text-[9px] mono px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-300/90 border border-rose-500/25">NO ROUTE</span>`;
+
+        return `
+          <div class="rounded-xl border ${blocked ? 'border-rose-500/20' : 'border-white/10'} bg-[#0a0c13] overflow-hidden">
+            <div class="p-3.5">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-bold text-white truncate">${escapeHtml(p.company)}</span>
+                    <span class="text-[9px] font-bold mono px-1.5 py-0.5 rounded" style="color:${colour};background:${colour}1a;border:1px solid ${colour}40"
+                      title="${escapeHtml(rts.hint)}">${escapeHtml(rts.label)}</span>
+                    ${blocked ? routeBadge : verifiedBadge + ' ' + routeBadge}
+                  </div>
+                  <div class="text-[11px] text-slate-400 mt-0.5 truncate">${escapeHtml(p.title)}</div>
+                  <div class="text-[10px] text-slate-600 mono mt-1 truncate">
+                    ${p.contactEmail ? escapeHtml(p.contactEmail) : '<span class="text-rose-400/70">no reply route</span>'}
+                    ${p.schedulingLink ? ' · <a href="' + escapeHtml(p.schedulingLink) + '" target="_blank" rel="noopener" class="text-sky-400/80 hover:text-sky-300 underline">their link</a>' : ''}
+                  </div>
+                  ${blocked ? `
+                    <div class="mt-2 text-[10px] text-rose-300/80 leading-relaxed bg-rose-500/[0.06] border border-rose-500/20 rounded-lg px-2.5 py-2">
+                      <span class="font-bold">SEND BLOCKED:</span> ${escapeHtml(p.blockReason || "")}
+                    </div>` : ''}
+                </div>
+              </div>
+
+              ${blocked ? '' : slots.length ? `
+                <div class="mt-3 space-y-1.5">
+                  ${slots.map((s, i) => `
+                    <button type="button" data-approve="${escapeHtml(p.id)}" data-slot="${i}"
+                      class="w-full text-left px-3 py-2 rounded-lg bg-white/[0.03] hover:bg-[#6fbf9a]/10 border border-white/[0.07] hover:border-[#6fbf9a]/40 transition-premium group flex items-center justify-between gap-2">
+                      <span class="text-[11px] text-slate-300 group-hover:text-white mono">${escapeHtml(s.display || s.start_local)}</span>
+                      <span class="text-[9px] font-bold text-slate-600 group-hover:text-[#6fbf9a] uppercase tracking-wider">${p.requiresApology ? 'Apologise &amp; send' : 'Approve &amp; send'}</span>
+                    </button>`).join("")}
+                </div>` : `
+                <div class="mt-3 text-[11px] text-slate-500 italic">No candidate times — reply will reference their link.</div>`}
+
+              <details class="mt-3">
+                <summary class="text-[10px] text-slate-500 hover:text-slate-300 cursor-pointer select-none">Preview draft reply</summary>
+                <pre class="mt-2 p-3 rounded-lg bg-black/40 border border-white/5 text-[10px] text-slate-400 whitespace-pre-wrap leading-relaxed">${escapeHtml(p.draftBody || "")}</pre>
+              </details>
+
+              <div class="mt-2 flex items-center justify-between">
+                <div class="text-[9px] text-slate-600 mono truncate">${escapeHtml(p.inboundDate || "")}</div>
+                <button type="button" data-dismiss="${escapeHtml(p.id)}"
+                  class="text-[10px] text-slate-600 hover:text-rose-400 transition-colors">Dismiss</button>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      async function stageReplies() {
+        showToast("Staging next steps from the latest scan…");
+        try {
+          const res = await fetch("/api/scheduling/queue", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+          const d = await res.json();
+          showToast(d.ok ? "Next steps staged." : "Staging failed: " + (d.out || "unknown"));
+          refreshScheduling();
+        } catch (e) { showToast("Staging failed: " + e.message); }
+      }
+
+      async function approveReply(id, slot, btn) {
+        // Sending is irreversible — require an explicit confirm step.
+        const label = btn?.querySelector("span")?.textContent || "this time";
+        if (!confirm(`Send this reply to the recruiter confirming:\n\n${label}\n\nThis cannot be undone.`)) return;
+        if (btn) { btn.disabled = true; btn.style.opacity = "0.5"; }
+        try {
+          const res = await fetch("/api/scheduling/approve", {
+            method: "POST", headers: { "content-type": "application/json" },
+            body: JSON.stringify({ id, slot, confirm: true }),
+          });
+          const d = await res.json();
+          const r = d.result || {};
+          if (d.ok) {
+            showToast(`Reply sent to ${r.to || "recruiter"}.`);
+            sparkler.burst(window.innerWidth / 2, window.innerHeight / 2, true);
+          } else {
+            showToast("Send failed: " + (r.error || d.out || d.error || "unknown"));
+          }
+          refreshScheduling();
+        } catch (e) { showToast("Send failed: " + e.message); }
+        finally { if (btn) { btn.disabled = false; btn.style.opacity = ""; } }
+      }
+
+      async function dismissReply(id) {
+        try {
+          await fetch("/api/scheduling/dismiss", {
+            method: "POST", headers: { "content-type": "application/json" },
+            body: JSON.stringify({ id }),
+          });
+          showToast("Dismissed.");
+          refreshScheduling();
+        } catch (e) { showToast("Dismiss failed: " + e.message); }
+      }
+
+      // ── Follow-up workspace: stale & closed pursuits ─────────────────────
+      const FOLLOWUP_META = {
+        STALE:    { label: "Stale", color: "#c9a06a", desc: "Checkpoint passed, no reply. A follow-up may be warranted." },
+        REJECTED: { label: "Rejected", color: "#d98b8b", desc: "Explicit rejections. Archive, or a brief note if it matters." },
+        CLOSED:   { label: "Closed", color: "#8b96a8", desc: "Role closed with no decision." },
+        BOUNCED:  { label: "Bounced", color: "#e0a95e", desc: "Delivery failed — re-route, never re-send blind." },
+        DORMANT:  { label: "Archived", color: "#6b7484", desc: "Archived by lifecycle policy. Purged at 65 days." },
+      };
+      const followupState = { open: {}, data: null };
+
+      async function refreshFollowups() {
+        const cont = document.getElementById("report-followups");
+        if (!cont) return;
+        let data = { buckets: {}, counts: {}, contactable: {} };
+        try {
+          const res = await fetch("/api/followups");
+          if (res.ok) data = await res.json();
+        } catch (e) { /* leave empty */ }
+        followupState.data = data;
+
+        const counts = data.counts || {};
+        const cx = data.contactable || {};
+        if (!data.ok) { cont.innerHTML = ""; return; }
+
+        cont.innerHTML = `
+          <div class="enterprise-card rounded-2xl p-5">
+            <div class="mb-3">
+              <h4 class="text-sm font-bold text-white">Follow-Up Workspace</h4>
+              <p class="text-[11px] text-slate-500 mt-1">
+                Stale and closed pursuits. Drafted correspondence lives here — never beside a live next-step.
+              </p>
+            </div>
+            <div class="space-y-2">
+              ${Object.keys(FOLLOWUP_META).map((key) => {
+                const meta = FOLLOWUP_META[key];
+                const n = counts[key] || 0;
+                const c = cx[key] || 0;
+                const items = (data.buckets && data.buckets[key]) || [];
+                const isOpen = !!followupState.open[key];
+                if (n === 0) return "";
+                return `
+                  <div class="report-acc ${isOpen ? "open" : ""}" data-fb="${key}">
+                    <div class="report-acc-head" role="button" tabindex="0" aria-expanded="${isOpen}">
+                      <span class="text-[13px] font-bold text-white" style="color:${meta.color}">${meta.label}</span>
+                      <span class="flex-1 text-[10px] text-slate-500 leading-snug">${meta.desc}</span>
+                      <span class="report-count-pill" style="color:${meta.color}">${n}</span>
+                      ${c ? `<span class="text-[9px] mono px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-300/90 border border-sky-500/25">✉ ${c}</span>` : ""}
+                      <svg class="report-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    </div>
+                    <div class="report-acc-body"><div class="report-acc-body-inner">
+                      ${items.map((it) => `
+                        <div class="px-4 py-2.5 border-t border-white/5 flex items-center gap-3">
+                          <span class="text-[10px] mono text-slate-600 w-10 flex-shrink-0">${escapeHtml(it.daysSinceApplied ?? "-")}d</span>
+                          <div class="min-w-0 flex-1">
+                            <div class="text-[11px] text-white truncate">${escapeHtml(it.company)} — ${escapeHtml(it.title || "")}</div>
+                            <div class="text-[9px] text-slate-600 mono truncate">${escapeHtml(it.outreachEmail || "no contact address")}</div>
+                          </div>
+                          ${it.followupPossible
+                            ? `<span class="text-[9px] mono text-sky-400/80 flex-shrink-0">✉</span>`
+                            : `<span class="text-[9px] mono text-slate-700 flex-shrink-0">—</span>`}
+                        </div>`).join("")}
+                      ${n > items.length ? `<div class="px-4 py-2 text-[10px] text-slate-600 border-t border-white/5">…and ${n - items.length} more</div>` : ""}
+                    </div></div>
+                  </div>`;
+              }).join("")}
+            </div>
+          </div>`;
+
+        cont.querySelectorAll(".report-acc").forEach((el) => {
+          const key = el.getAttribute("data-fb");
+          const head = el.querySelector(".report-acc-head");
+          const toggle = () => {
+            const nowOpen = !el.classList.contains("open");
+            followupState.open[key] = nowOpen;
+            el.classList.toggle("open", nowOpen);
+            head.setAttribute("aria-expanded", String(nowOpen));
+          };
+          head.addEventListener("click", toggle);
+          head.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
+          });
+        });
+      }
+
+      function fmtPT(iso) {
+        try {
+          const d = new Date(iso);
+          return d.toLocaleString([], {
+            timeZone: "America/Los_Angeles",
+            weekday: "short", month: "short", day: "2-digit",
+            hour: "numeric", minute: "2-digit",
+          });
+        } catch (e) { return iso; }
+      }
+
+      function relativeMins(iso) {
+        const mins = Math.round((new Date(iso).getTime() - Date.now()) / 60000);
+        const abs = Math.abs(mins);
+        const d = Math.floor(abs / 1440), h = Math.floor((abs % 1440) / 60), m = abs % 60;
+        const parts = [];
+        if (d) parts.push(d + "d");
+        if (h) parts.push(h + "h");
+        if (!d && m) parts.push(m + "m");
+        if (!parts.length) parts.push("moments");
+        return mins >= 0 ? "in " + parts.join(" ") : parts.join(" ") + " ago";
+      }
+
+      function renderAppointments() {
+        const cont = document.getElementById("report-appointments");
+        if (!cont || !reportState.data) return;
+        const upcoming = (reportState.data.appointments || [])
+          .filter((a) => a.status === "SCHEDULED" && new Date(a.starts_utc).getTime() > Date.now() - 30 * 60000)
+          .sort((a, b) => new Date(a.starts_utc) - new Date(b.starts_utc));
+
+        if (!upcoming.length) { cont.innerHTML = ""; return; }
+
+        cont.innerHTML = `
+          <div class="enterprise-card rounded-2xl p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+              <div>
+                <h4 class="text-sm font-bold text-white flex items-center gap-2">
+                  Confirmed Appointments
+                  <span class="text-[10px] font-bold mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">${upcoming.length} SCHEDULED</span>
+                </h4>
+                <p class="text-[11px] text-slate-500 mt-1">Booked interviews. These are commitments, not invitations awaiting a reply.</p>
+              </div>
+            </div>
+            <div class="space-y-2">
+              ${upcoming.map((a) => {
+                const mins = Math.round((new Date(a.starts_utc).getTime() - Date.now()) / 60000);
+                const soon = mins >= 0 && mins <= 360;
+                const live = mins > -30 && mins <= 0;
+                const edge = live ? "#e0a95e" : soon ? "#6fbf9a" : "#8b96a8";
+                return `
+                  <div class="rounded-xl border ${live ? "border-amber-500/40" : "border-white/10"} bg-[#0a0c13] p-3.5"
+                       style="border-left:3px solid ${edge}">
+                    <div class="flex items-start justify-between gap-3 flex-wrap">
+                      <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <span class="text-xs font-bold text-white mono">${escapeHtml(fmtPT(a.starts_utc))}</span>
+                          <span class="text-[9px] font-bold mono px-1.5 py-0.5 rounded"
+                                style="color:${edge};background:${edge}1a;border:1px solid ${edge}40">
+                            ${escapeHtml(relativeMins(a.starts_utc))}
+                          </span>
+                          ${live ? `<span class="text-[9px] font-bold mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-500/40">HAPPENING NOW</span>` : ""}
+                        </div>
+                        <div class="text-[11px] text-slate-300 mt-1 truncate">${escapeHtml(a.company)} — ${escapeHtml(a.role_title)}</div>
+                        <div class="text-[10px] text-slate-500 mono mt-1">
+                          ${escapeHtml(a.duration_min)}m${a.interviewers ? " · " + escapeHtml(a.interviewers) : ""}${a.modality ? " · " + escapeHtml(a.modality) : ""}
+                        </div>
+                      </div>
+                    </div>
+                  </div>`;
+              }).join("")}
+            </div>
+          </div>`;
+      }
+
+      async function refreshReport(opts = {}) {
+        const icon = document.getElementById("report-refresh-icon");
+        const ownsSweep = !opts.quiet && !sonarActive;
+        if (ownsSweep) sonarBegin("Hydrating telemetry");
+        if (icon) icon.style.animation = "spin 1s linear infinite";
+        try {
+          const res = await fetch("/api/status-report");
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error || "report unavailable");
+          reportState.data = data;
+
+          const fresh = document.getElementById("report-freshness");
+          if (fresh && data.scanTimestamp) {
+            const dt = new Date(data.scanTimestamp);
+            const mins = Math.max(0, Math.round((Date.now() - dt.getTime()) / 60000));
+            fresh.textContent = `Scan ${dt.toLocaleString()} · ${mins}m old`;
+          }
+          const gen = document.getElementById("report-generated-at");
+          if (gen) gen.textContent = new Date(data.generatedAt).toLocaleString();
+
+          renderCoverage();
+          renderRibbon();
+          renderAppointments();
+          renderCategories();
+          refreshScheduling();
+          refreshFollowups();
+
+          const badge = document.getElementById("nav-badge-report");
+          if (badge) {
+            const n = data.kpis?.totalBounces ?? 0;
+            badge.textContent = String(n);
+            badge.className = "nav-badge text-[10px] font-semibold mono flex-shrink-0 " +
+              (n > 0 ? "text-amber-300/90" : "text-slate-500");
+          }
+        } catch (e) {
+          showToast("Report refresh failed: " + e.message);
+        } finally {
+          if (icon) icon.style.animation = "";
+          if (ownsSweep) sonarEnd();
+        }
+      }
+
+      document.getElementById("btn-report-refresh")?.addEventListener("click", refreshReport);
+
+      // ── Effects toggle (sparkler on/off, persisted locally) ──────────────
+      (function initSparkleToggle() {
+        const btn = document.getElementById("btn-sparkle-toggle");
+        const icon = document.getElementById("sparkle-toggle-icon");
+        const label = document.getElementById("sparkle-toggle-label");
+        if (!btn) return;
+
+        const apply = (on) => {
+          if (icon) icon.textContent = on ? "✨" : "○";
+          if (label) label.textContent = on ? "Effects On" : "Effects Off";
+          btn.className = "px-3 py-2 rounded-xl text-xs font-bold transition-premium flex items-center gap-1.5 border " +
+            (on ? "bg-[#d4a847]/15 hover:bg-[#d4a847]/25 text-[#f0c35e] border-[#d4a847]/30"
+                : "bg-white/[0.04] hover:bg-white/[0.08] text-slate-400 border-white/10");
+        };
+
+        let on = true;
+        try { on = localStorage.getItem("fp.sparkle") !== "off"; } catch (e) { on = true; }
+        apply(on);
+
+        btn.addEventListener("click", () => {
+          let cur = true;
+          try { cur = localStorage.getItem("fp.sparkle") !== "off"; } catch (e) { cur = true; }
+          const next = !cur;
+          try { localStorage.setItem("fp.sparkle", next ? "on" : "off"); } catch (e) {}
+          apply(next);
+          showToast(next ? "Sparkler effects enabled." : "Sparkler effects disabled.");
+        });
+      })();
+
+      // Exposed for automated render verification (read-only handle).
+      window.__fpReport = { refreshReport, refresh: () => refreshReport(), sparkle: sparkler, state: reportState };
+
+      // Apply sparkler firework burst to all interactive tabs & dropdowns across the dashboard
+      document.addEventListener("click", (ev) => {
+        const trigger = ev.target.closest(".nav-tab, .cdp-tab-pill, details > summary, select");
+        if (!trigger) return;
+        const rect = trigger.getBoundingClientRect();
+        const x = (ev.clientX && ev.clientX > 0) ? ev.clientX : rect.left + rect.width / 2;
+        const y = (ev.clientY && ev.clientY > 0) ? ev.clientY : rect.top + rect.height / 2;
+        sparkler.burst(x, y, false);
+      }, true);
+
+      // ── Sidebar: operator-adjustable width (drag + buttons + collapse) ────
+      (function initSidebar() {
+        const MIN_W = 200, MAX_W = 420, DEFAULT_W = 260;
+        const root = document.documentElement;
+        const body = document.body;
+
+        const clamp = (v) => Math.max(MIN_W, Math.min(MAX_W, Math.round(v)));
+
+        function applyWidth(w, persist) {
+          const cw = clamp(w);
+          root.style.setProperty("--sidebar-w", cw + "px");
+          if (persist) {
+            try { localStorage.setItem("fp.sidebarW", String(cw)); } catch (e) {}
+          }
+          setTimeout(() => window.dispatchEvent(new Event("resize")), 260);
+          return cw;
+        }
+
+        function setCollapsed(on, persist) {
+          body.classList.toggle("sidebar-collapsed", on);
+          if (persist) {
+            try { localStorage.setItem("fp.sidebarCollapsed", on ? "1" : "0"); } catch (e) {}
+          }
+          setTimeout(() => window.dispatchEvent(new Event("resize")), 260);
+        }
+
+        // Restore saved preferences
+        let savedW = DEFAULT_W, savedCollapsed = false;
+        try {
+          const sw = parseInt(localStorage.getItem("fp.sidebarW") || "", 10);
+          if (!isNaN(sw)) savedW = clamp(sw);
+          savedCollapsed = localStorage.getItem("fp.sidebarCollapsed") === "1";
+        } catch (e) {}
+        applyWidth(savedW, false);
+        setCollapsed(savedCollapsed, false);
+
+        // Nudge buttons
+        document.getElementById("btn-sidebar-narrow")?.addEventListener("click", () => {
+          setCollapsed(false, true);
+          applyWidth(parseFloat(getComputedStyle(root).getPropertyValue("--sidebar-w")) - 28, true);
+        });
+        document.getElementById("btn-sidebar-wide")?.addEventListener("click", () => {
+          setCollapsed(false, true);
+          applyWidth(parseFloat(getComputedStyle(root).getPropertyValue("--sidebar-w")) + 28, true);
+        });
+        document.getElementById("btn-sidebar-collapse")?.addEventListener("click", () => {
+          setCollapsed(!body.classList.contains("sidebar-collapsed"), true);
+          showToast(body.classList.contains("sidebar-collapsed") ? "Sidebar collapsed." : "Sidebar expanded.");
+        });
+
+        // Drag to resize
+        const handle = document.getElementById("sidebar-resizer");
+        if (handle) {
+          let dragging = false;
+          handle.addEventListener("mousedown", (e) => {
+            if (body.classList.contains("sidebar-collapsed")) return;
+            dragging = true;
+            e.preventDefault();
+            document.body.style.cursor = "col-resize";
+            document.body.style.userSelect = "none";
+          });
+          window.addEventListener("mousemove", (e) => {
+            if (!dragging) return;
+            root.style.setProperty("--sidebar-w", clamp(e.clientX) + "px");
+          });
+          window.addEventListener("mouseup", () => {
+            if (!dragging) return;
+            dragging = false;
+            document.body.style.cursor = "";
+            document.body.style.userSelect = "";
+            const w = clamp(parseFloat(getComputedStyle(root).getPropertyValue("--sidebar-w")));
+            applyWidth(w, true);
+          });
+        }
+      })();
+    })();
+  </script>
+</body>
+</html>

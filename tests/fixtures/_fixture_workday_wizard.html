@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Workday Multi-Step Wizard & Repeater Fixture</title></head>
+<body>
+  <div data-automation-id="progressBar" data-step="1" id="wizard-progress">Step 1 of 3: My Information</div>
+  <section id="step-1">
+    <label for="legalNameSection_firstName">Legal First Name *</label>
+    <input id="legalNameSection_firstName" data-automation-id="legalNameSection_firstName" required value="Timothy" />
+    <label for="legalNameSection_lastName">Legal Last Name *</label>
+    <input id="legalNameSection_lastName" data-automation-id="legalNameSection_lastName" required value="Roessel" />
+    <label for="sourcePrompt">How Did You Hear About Us? *</label>
+    <div data-automation-id="selectWidget" id="wd-source-widget">
+      <button aria-haspopup="listbox" data-automation-id="selectSelectedOption">Online search</button>
+    </div>
+  </section>
+  <section id="step-2">
+    <h3>Work Experience</h3>
+    <div data-automation-id="workExperienceSection" id="work-exp-section">
+      <div class="work-exp-entry" data-index="1">
+        <input data-automation-id="jobTitle" value="Software Engineer — Manufacturing Test & Automation" />
+        <input data-automation-id="company" value="Nike Air Manufacturing Innovation" />
+        <input role="spinbutton" data-automation-id="dateSectionMonth-input" aria-valuenow="6" value="06" />
+        <input role="spinbutton" data-automation-id="dateSectionYear-input" aria-valuenow="2018" value="2018" />
+      </div>
+      <button type="button" data-automation-id="add-button" id="btn-add-exp">Add Another</button>
+    </div>
+  </section>
+  <button data-automation-id="bottom-navigation-next-button" id="btn-next">Save and Continue</button>
+</body>
+</html>

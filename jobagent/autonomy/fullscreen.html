@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>FLASHPOINT — Fullscreen Automation & Verification Portal</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden;
+      background: #05070c; color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+      user-select: none;
+    }
+    #top-bar {
+      position: absolute; top: 0; left: 0; right: 0; z-index: 10000;
+      background: rgba(11, 15, 25, 0.95); backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(0, 240, 255, 0.35);
+      padding: 8px 16px; display: flex; justify-content: space-between; align-items: center;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+    }
+    .badge {
+      font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 4px;
+      text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .badge.warn { background: #d97706; color: #fff; box-shadow: 0 0 10px rgba(217,119,6,0.4); }
+    .badge.ok { background: #059669; color: #fff; box-shadow: 0 0 10px rgba(5,150,105,0.4); }
+    .badge.cyan { background: #0891b2; color: #fff; box-shadow: 0 0 10px rgba(8,145,178,0.4); }
+    .btn {
+      background: #1e293b; border: 1px solid #475569; color: #f1f5f9;
+      padding: 6px 12px; font-size: 11px; font-weight: 600; border-radius: 4px;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { background: #334155; border-color: #00f0ff; color: #00f0ff; }
+    .btn.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    .btn.primary:hover { background: #0369a1; box-shadow: 0 0 12px rgba(56,189,248,0.4); }
+    .btn.success { background: #059669; border-color: #10b981; color: #fff; }
+    .btn.success:hover { background: #047857; box-shadow: 0 0 12px rgba(16,185,129,0.4); }
+    .btn.danger { background: #dc2626; border-color: #ef4444; color: #fff; }
+    
+    #viewport-container {
+      width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center;
+      position: relative; overflow: hidden; background: #000;
+    }
+    #live-canvas {
+      width: 100vw; height: 100vh; object-fit: contain; cursor: crosshair; display: block;
+    }
+    
+    /* Click Ripple Visual Feedback */
+    .click-ripple {
+      position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px;
+      border: 2px solid #00f0ff; border-radius: 50%; pointer-events: none;
+      animation: ripple-anim 0.45s ease-out forwards; z-index: 9999;
+    }
+    @keyframes ripple-anim {
+      0% { transform: scale(0.4); opacity: 1; }
+      100% { transform: scale(2.8); opacity: 0; }
+    }
+
+    /* Intervention Queue Drawer */
+    #queue-drawer {
+      position: absolute; top: 52px; left: 0; bottom: 0; width: 380px;
+      background: rgba(11, 15, 25, 0.96); backdrop-filter: blur(14px);
+      border-right: 1px solid rgba(0, 240, 255, 0.3); z-index: 9998;
+      transform: translateX(-100%); transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      display: flex; flex-direction: column; box-shadow: 10px 0 30px rgba(0,0,0,0.7);
+    }
+    #queue-drawer.open { transform: translateX(0); }
+    .drawer-header {
+      padding: 14px 18px; border-bottom: 1px solid #1e293b;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .queue-list {
+      flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .queue-item {
+      background: #0f172a; border: 1px solid #1e293b; border-radius: 6px;
+      padding: 10px 12px; transition: all 0.15s ease; cursor: pointer;
+    }
+    .queue-item:hover { border-color: #00f0ff; background: #131f37; }
+    .queue-item.active { border-color: #00f0ff; background: rgba(0, 240, 255, 0.08); box-shadow: 0 0 12px rgba(0,240,255,0.2); }
+    .queue-item .title { font-size: 12px; font-weight: 700; color: #f8fafc; }
+    .queue-item .meta { font-size: 11px; color: #94a3b8; margin-top: 4px; display: flex; justify-content: space-between; }
+    
+    #toast {
+      position: absolute; bottom: 25px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.96); border: 1px solid #00f0ff;
+      color: #38bdf8; padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 600;
+      z-index: 10001; opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+      box-shadow: 0 4px 25px rgba(0, 240, 255, 0.3); text-align: center; max-width: 80vw;
+    }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation & Automation Actions Bar -->
+  <div id="top-bar">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <button class="btn" id="b-toggle-queue" style="font-weight:700;">[=] Queue (<span id="q-count">0</span>)</button>
+      <span style="font-weight:900; color:#00f0ff; letter-spacing:1px; font-size:13px;">⚡ FLASHPOINT PORTAL</span>
+      <span id="job-title" style="font-weight:700; color:#f1f5f9; font-size:12px;">Loading active session...</span>
+      <span id="job-badge" class="badge cyan">INITIALIZING</span>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:8px;">
+      <span id="hb-badge" class="badge ok" style="display:inline-flex;align-items:center;gap:6px;background:rgba(5,150,105,0.25);border:1px solid #10b981;color:#10b981;"><span style="width:7px;height:7px;border-radius:50%;background:#10b981;display:inline-block;"></span><span id="hb-text">HEARTBEAT LIVE</span></span>
+      <span id="clock" style="font-size:11px;font-family:monospace;font-weight:600;color:#94a3b8;margin-right:4px;"></span>
+      <button class="btn" id="b-fullscreen">[+] Fullscreen</button>
+      <button class="btn" id="b-scroll-up">⬆ Scroll Up</button>
+      <button class="btn" id="b-scroll-down">⬇ Scroll Down</button>
+      <button class="btn" id="b-reload">Reload</button>
+      <button class="btn" id="b-back">⬅ Back</button>
+      <button class="btn success" id="b-submit-verify">✅ Submit & Verify Receipt</button>
+      <button class="btn primary" id="b-next-job">⏩ Next Queued Job</button>
+      <a href="/dashboard" target="_blank" class="btn" style="text-decoration:none;">Dashboard ↗</a>
+    </div>
+  </div>
+
+  <!-- Intervention Queue Drawer (Oldest to Newest) -->
+  <div id="queue-drawer">
+    <div class="drawer-header">
+      <span style="font-weight:700; font-size:12px; color:#00f0ff; letter-spacing:0.5px;">PENDING INTERVENTION QUEUE</span>
+      <span style="font-size:10px; color:#94a3b8;">OLDEST → NEWEST</span>
+    </div>
+    <div class="queue-list" id="queue-container">
+      <div style="padding:12px; color:#64748b; font-size:12px;">Loading queue...</div>
+    </div>
+  </div>
+
+  <!-- Viewport Canvas Area -->
+  <div id="viewport-container">
+    <img id="live-canvas" src="/api/browser/frame" alt="Full Automation Viewport">
+  </div>
+
+  <!-- Notification Toast -->
+  <div id="toast">Ready</div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    function tickClock() {
+      const c = $("clock");
+      if (c) c.textContent = new Date().toLocaleTimeString();
+    }
+    setInterval(tickClock, 1000);
+    tickClock();
+
+    async function pingHb() {
+      const t0 = performance.now();
+      try {
+        const r = await fetch("/api/heartbeat");
+        const lat = Math.round(performance.now() - t0);
+        const b = $("hb-badge");
+        const t = $("hb-text");
+        if (r.ok && b && t) {
+          b.className = "badge ok";
+          t.textContent = `HEARTBEAT ${lat}ms`;
+        }
+      } catch {
+        const b = $("hb-badge");
+        const t = $("hb-text");
+        if (b && t) { b.className = "badge warn"; t.textContent = "HEARTBEAT..."; }
+      }
+    }
+    setInterval(pingHb, 2500);
+    pingHb();
+
+    const canvas = $("live-canvas");
+    let polling = true;
+    let drawerOpen = false;
+    let activeJobId = null;
+
+    function toast(msg, duration = 3000) {
+      const t = $("toast");
+      t.innerHTML = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), duration);
+    }
+
+    async function api(endpoint, payload = null) {
+      const opts = { method: payload ? "POST" : "GET" };
+      if (payload) {
+        opts.headers = { "content-type": "application/json" };
+        opts.body = JSON.stringify(payload);
+      }
+      const r = await fetch(endpoint, opts);
+      try { return await r.json(); } catch { return {}; }
+    }
+
+    function refreshFrame() {
+      canvas.src = "/api/browser/frame?t=" + Date.now();
+    }
+
+    // Auto-refresh screencast frame
+    setInterval(() => {
+      if (polling) refreshFrame();
+    }, 450);
+
+    // Sync Telemetry & Job Status
+    async function updateStatus() {
+      try {
+        const data = await api("/api/browser/status");
+        if (data) {
+          $("job-title").textContent = data.detail || (data.action ? `${data.action} (${data.step})` : "Active Automation Session");
+          const badge = (data.badge || "IDLE").toUpperCase();
+          $("job-badge").textContent = badge;
+          $("job-badge").className = "badge " + (
+            badge === "SUCCESS" || badge === "VERIFIED" ? "ok" :
+            badge === "HAND-OFF" || badge === "MANUAL" || badge === "PENDING_RECEIPT" ? "warn" : "cyan"
+          );
+        }
+      } catch {}
+    }
+    setInterval(updateStatus, 1500);
+    updateStatus();
+
+    // Fetch and render the systematic intervention queue (oldest to newest)
+    async function loadQueue() {
+      try {
+        const res = await api("/api/portal/queue");
+        const list = res.queue || [];
+        $("q-count").textContent = list.length;
+        const container = $("queue-container");
+        container.innerHTML = "";
+
+        if (list.length === 0) {
+          container.innerHTML = `<div style="padding:16px; color:#64748b; font-size:12px; text-align:center;">No pending jobs requiring intervention. All submitted or policy-held.</div>`;
+          return;
+        }
+
+        list.forEach((j, idx) => {
+          const item = document.createElement("div");
+          item.className = "queue-item" + (j.id === activeJobId || (idx === 0 && !activeJobId) ? " active" : "");
+          item.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="title">#${idx + 1} ${esc(j.company)}</span>
+              <span class="badge ${j.status === 'prepared' ? 'warn' : 'cyan'}" style="font-size:9px; padding:2px 6px;">${j.status}</span>
+            </div>
+            <div style="font-size:11px; color:#e2e8f0; margin-top:3px;">${esc(j.title)}</div>
+            <div class="meta">
+              <span>📍 ${esc(j.location)}</span>
+              <span>Fit: ${j.score}/100</span>
+            </div>
+          `;
+          item.onclick = async () => {
+            activeJobId = j.id;
+            document.querySelectorAll(".queue-item").forEach(el => el.classList.remove("active"));
+            item.classList.add("active");
+            toast(`Loading #${idx + 1}: ${j.company} — ${j.title}...`, 4000);
+            await api("/api/portal/load", { jobId: j.id });
+            setTimeout(refreshFrame, 1200);
+            updateStatus();
+          };
+          container.appendChild(item);
+        });
+      } catch {}
+    }
+    loadQueue();
+    setInterval(loadQueue, 15000);
+
+    function esc(s) {
+      return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    // Toggle Queue Drawer
+    $("b-toggle-queue").onclick = () => {
+      drawerOpen = !drawerOpen;
+      $("queue-drawer").classList.toggle("open", drawerOpen);
+    };
+
+    // 1:1 Pixel Accurate Click Mapping with Visual Ripple
+    canvas.onclick = async (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const natW = canvas.naturalWidth || 1600;
+      const natH = canvas.naturalHeight || 1000;
+      const natRatio = natW / natH;
+      const elemRatio = rect.width / rect.height;
+      let renderedW = rect.width;
+      let renderedH = rect.height;
+      let offX = 0;
+      let offY = 0;
+      if (elemRatio > natRatio) {
+        renderedW = rect.height * natRatio;
+        offX = (rect.width - renderedW) / 2;
+      } else {
+        renderedH = rect.width / natRatio;
+        offY = (rect.height - renderedH) / 2;
+      }
+      const clickX = e.clientX - rect.left - offX;
+      const clickY = e.clientY - rect.top - offY;
+      if (clickX < 0 || clickX > renderedW || clickY < 0 || clickY > renderedH) return;
+      const targetX = Math.round(clickX * (natW / renderedW));
+      const targetY = Math.round(clickY * (natH / renderedH));
+
+      // Visual Ripple Effect at client position
+      const ripple = document.createElement("div");
+      ripple.className = "click-ripple";
+      ripple.style.left = e.clientX + "px";
+      ripple.style.top = e.clientY + "px";
+      document.body.appendChild(ripple);
+      setTimeout(() => ripple.remove(), 450);
+
+      toast(`Clicked @ (${targetX}, ${targetY})`);
+      await api("/api/browser-input", { action: "click", x: targetX, y: targetY });
+      setTimeout(refreshFrame, 200);
+    };
+
+    // Smooth Mouse Wheel Scrolling
+    window.addEventListener("wheel", async (e) => {
+      const delta = Math.sign(e.deltaY) * 350;
+      await api("/api/browser-input", { action: "scroll", deltaY: delta });
+      setTimeout(refreshFrame, 220);
+    }, { passive: true });
+
+    // Keyboard Forwarding
+    window.addEventListener("keydown", async (e) => {
+      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+      if (e.key === "F11") return; // allow native full-screen toggle
+      if (e.key === "Escape") {
+        if (drawerOpen) {
+          drawerOpen = false;
+          $("queue-drawer").classList.remove("open");
+          return;
+        }
+        if (document.fullscreenElement) document.exitFullscreen();
+        return;
+      }
+      if (e.key === "PageDown") {
+        await api("/api/browser-input", { action: "scroll", deltaY: 450 });
+        setTimeout(refreshFrame, 200);
+        return;
+      }
+      if (e.key === "PageUp") {
+        await api("/api/browser-input", { action: "scroll", deltaY: -450 });
+        setTimeout(refreshFrame, 200);
+        return;
+      }
+      if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        await api("/api/browser-input", { action: "type", text: e.key });
+        setTimeout(refreshFrame, 150);
+      } else if (["Enter", "Tab", "Backspace", "ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+        await api("/api/browser-input", { action: "key", key: e.key, code: e.keyCode });
+        setTimeout(refreshFrame, 150);
+      }
+    });
+
+    // Control Buttons
+    $("b-fullscreen").onclick = () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+        $("b-fullscreen").textContent = "⛶ Exit Fullscreen";
+      } else {
+        document.exitFullscreen().catch(() => {});
+        $("b-fullscreen").textContent = "⛶ Fullscreen";
+      }
+    };
+
+    $("b-scroll-up").onclick = async () => {
+      await api("/api/browser-input", { action: "scroll", deltaY: -400 });
+      setTimeout(refreshFrame, 250);
+    };
+
+    $("b-scroll-down").onclick = async () => {
+      await api("/api/browser-input", { action: "scroll", deltaY: 400 });
+      setTimeout(refreshFrame, 250);
+    };
+
+    $("b-reload").onclick = async () => {
+      toast("Reloading tab...");
+      await api("/api/browser-input", { action: "reload" });
+      setTimeout(refreshFrame, 900);
+    };
+
+    $("b-back").onclick = async () => {
+      toast("Navigating back...");
+      await api("/api/browser-input", { action: "back" });
+      setTimeout(refreshFrame, 700);
+    };
+
+    // Strict One-Click Submit & External Verification Gate
+    $("b-submit-verify").onclick = async () => {
+      toast("🚀 Submitting application & polling employer receipt verification radar...", 6000);
+      $("job-badge").textContent = "VERIFYING";
+      $("job-badge").className = "badge warn";
+      $("b-submit-verify").disabled = true;
+
+      try {
+        const res = await api("/api/portal-verify-submit", { jobId: activeJobId });
+        if (res && res.confirmed) {
+          const from = res.email?.from || res.company || 'employer';
+          const proof = res.proof || 'Verified';
+          toast(`✅ <b>SUBMISSION VERIFIED!</b> Authentic receipt received from ${esc(from)}.<br><span style="font-size:11px; color:#cbd5e1;">Proof: ${esc(proof)}</span>`, 8000);
+          updateStatus();
+          loadQueue();
+        } else {
+          const reason = res?.reason || "Verification radar did not detect employer confirmation email within timeout.";
+          toast(`⚠️ <b>AWAITING VERIFICATION:</b> ${esc(reason)}<br><span style="font-size:11px; color:#fbbf24;">Application retained in prepared state — NOT marked submitted.</span>`, 7000);
+          updateStatus();
+        }
+      } catch (err) {
+        toast(`❌ Error during submit/verify: ${err.message}`, 5000);
+      } finally {
+        $("b-submit-verify").disabled = false;
+        setTimeout(refreshFrame, 800);
+      }
+    };
+
+    // Advance to Next Oldest Queued Job
+    $("b-next-job").onclick = async () => {
+      toast("Loading next oldest pending job in intervention queue...", 4000);
+      $("b-next-job").disabled = true;
+      try {
+        const res = await api("/api/portal-next");
+        if (res && res.job) {
+          activeJobId = res.job.id;
+          toast(`Loaded: ${esc(res.job.company)} — ${esc(res.job.title)}`);
+          updateStatus();
+          loadQueue();
+          setTimeout(refreshFrame, 1500);
+        } else {
+          toast(res.msg || "No further jobs currently require intervention.");
+        }
+      } catch (err) {
+        toast(`Error loading next job: ${err.message}`);
+      } finally {
+        $("b-next-job").disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>

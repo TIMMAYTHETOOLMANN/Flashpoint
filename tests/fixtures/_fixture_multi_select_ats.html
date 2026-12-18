@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ATS Multi-Answer Combobox & Dropdown Fixture</title></head>
+<body>
+  <form id="ats-form">
+    <!-- 1. React-Select Multi-Value Question -->
+    <div class="field-group">
+      <label id="lbl-protocols">Which industrial communication protocols have you used in production? *</label>
+      <div class="select__control select__control--is-multi" id="rs-protocols-ctrl">
+        <div class="select__value-container select__value-container--is-multi" id="rs-protocols-values"></div>
+        <input id="rs-protocols-input" aria-labelledby="lbl-protocols" aria-multiselectable="true" role="combobox" />
+        <div class="select__menu">
+          <div class="select__option" data-val="CAN">CAN</div>
+          <div class="select__option" data-val="UDS">UDS</div>
+          <div class="select__option" data-val="TCP/IP">TCP/IP</div>
+          <div class="select__option" data-val="Modbus/TCP">Modbus/TCP</div>
+          <div class="select__option" data-val="OPC UA">OPC UA</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Workday Custom MultiSelectContainer -->
+    <div class="field-group">
+      <label id="lbl-wd-skills">Select all software & automation technologies that apply *</label>
+      <div data-automation-id="multiSelectContainer" id="wd-skills-container" aria-labelledby="lbl-wd-skills" aria-required="true">
+        <input id="wd-skills-input" type="text" placeholder="Search skills..." />
+        <div class="wd-options">
+          <div data-automation-id="promptOption" data-val="Python">Python</div>
+          <div data-automation-id="promptOption" data-val="LabVIEW">LabVIEW</div>
+          <div data-automation-id="promptOption" data-val="PLC Programming">PLC Programming</div>
+          <div data-automation-id="promptOption" data-val="Docker">Docker</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. ARIA Portal Combobox (Single-Select Work Authorization) -->
+    <div class="field-group">
+      <label for="aria-auth-cb">Are you legally authorized to work in the United States? *</label>
+      <div data-combobox-root="true">
+        <input id="aria-auth-cb" role="combobox" aria-required="true" aria-controls="portal-auth-list" value="" />
+        <ul id="portal-auth-list" role="listbox">
+          <li role="option" data-option-value="Yes">Yes</li>
+          <li role="option" data-option-value="No">No</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- 4. Native <select multiple> (Shift Availability) -->
+    <div class="field-group">
+      <label for="native-shifts">Which shift(s) are you available to work? *</label>
+      <select id="native-shifts" name="shifts" multiple required>
+        <option value="1st Shift (Day)">1st Shift (Day)</option>
+        <option value="2nd Shift (Swing)">2nd Shift (Swing)</option>
+        <option value="3rd Shift (Night)">3rd Shift (Night)</option>
+      </select>
+    </div>
+  </form>
+</body>
+</html>

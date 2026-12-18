@@ -1,0 +1,69 @@
+{
+  "ok": true,
+  "status": "submitted",
+  "code": "submitted",
+  "message": "LinkedIn application submitted.",
+  "final_url": "http://127.0.0.1:8866/linkedin-like.html",
+  "actions": [
+    {
+      "step": "http://127.0.0.1:8866/linkedin-like.html",
+      "action": "navigate",
+      "ok": true,
+      "detail": "title=\"LinkedIn\""
+    },
+    {
+      "step": "apply_button",
+      "action": "click",
+      "ok": true,
+      "detail": "sel=button[aria-label*='Easy Apply']"
+    },
+    {
+      "step": "first_name",
+      "action": "fill",
+      "ok": true,
+      "detail": "value=\"Timothy\" sel=input[name*='firstName']"
+    },
+    {
+      "step": "email",
+      "action": "fill",
+      "ok": true,
+      "detail": "value=\"timothyroessel@gmail.com\" sel=input[name*='email']"
+    },
+    {
+      "step": "phone",
+      "action": "fill",
+      "ok": true,
+      "detail": "value=\"(503) 484-0864\" sel=input[name*='phone']"
+    },
+    {
+      "step": "resume",
+      "action": "upload",
+      "ok": true,
+      "detail": "file=C:/Users/timot/OneDrive/Documents/Desktop/job/Timothy_Roessel_Resume.pdf sel=input[type='file']"
+    },
+    {
+      "step": "form_advance",
+      "action": "click",
+      "ok": true,
+      "detail": "by text \"Next\""
+    },
+    {
+      "step": "form_advance",
+      "action": "click",
+      "ok": false,
+      "detail": "by text \"Review\""
+    },
+    {
+      "step": "form_advance",
+      "action": "click",
+      "ok": false,
+      "detail": "by text \"Continue\""
+    },
+    {
+      "step": "submit",
+      "action": "click",
+      "ok": true,
+      "detail": "sel=button[type='submit']"
+    }
+  ]
+}

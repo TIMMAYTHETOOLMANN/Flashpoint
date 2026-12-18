@@ -1,0 +1,101 @@
+{
+  "version": "4.0.0",
+  "environment": "production",
+  "cdpPort": 9222,
+  "guiPort": 5178,
+  "driverMode": "direct_cdp",
+  "dailyCaps": {
+    "applications": 100,
+    "outreach": 0,
+    "accounts": 10
+  },
+  "policyMatrix": {
+    "tier1": {
+      "tier": 1,
+      "name": "Verified Direct Forms",
+      "hosts": [
+        "boards.greenhouse.io",
+        "job-boards.greenhouse.io",
+        "jobs.lever.co",
+        "jobs.ashbyhq.com",
+        "app.dover.com",
+        "recruitee.com",
+        "applicantpro.com"
+      ],
+      "accountCreation": "not_required",
+      "autoSubmit": true,
+      "minFit": 75
+    },
+    "tier2": {
+      "tier": 2,
+      "name": "Enterprise Account-Gated Portals",
+      "hostSuffixes": [
+        ".myworkdayjobs.com",
+        ".myworkdaysite.com",
+        ".tal.net",
+        ".taleo.net",
+        ".icims.com",
+        ".applicantpro.com",
+        ".successfactors.com",
+        ".successfactors.eu",
+        "auth.tesla.com",
+        "tesla.com"
+      ],
+      "accountCreation": "allowed",
+      "autoSubmit": false,
+      "prepareOnly": true,
+      "allowWorkdayAutoFlag": "--allow-workday-auto"
+    },
+    "tier3": {
+      "tier": 3,
+      "name": "Custom Company Portals",
+      "accountCreation": "manual_prompt",
+      "autoSubmit": false,
+      "prepareOnly": true
+    },
+    "tier4": {
+      "tier": 4,
+      "name": "Hard-Blocked Social & Aggregators",
+      "hosts": [
+        "linkedin.com",
+        "indeed.com",
+        "glassdoor.com",
+        "ziprecruiter.com",
+        "monster.com",
+        "dice.com"
+      ],
+      "accountCreation": "forbidden",
+      "autoSubmit": false,
+      "forbidden": true,
+      "reason": "LINKEDIN_POLICY_HOLD"
+    }
+  },
+  "outreach": {
+    "enabled": false,
+    "touch1BusinessDaysStart": 4,
+    "touch1BusinessDaysEnd": 7,
+    "dispatchWindowLocal": {
+      "start": "07:00",
+      "end": "10:30"
+    },
+    "allowedDays": [
+      "Tuesday",
+      "Wednesday",
+      "Thursday"
+    ],
+    "touch2DelayBusinessDays": 7,
+    "maxTouches": 0
+  },
+  "scoring": {
+    "localOnnxModel": "Xenova/bge-small-en-v1.5",
+    "dimensions": 384,
+    "minScore": 75,
+    "dedupThreshold": 0.95,
+    "tracks": [
+      "controls_auto",
+      "ai_platform",
+      "physical_ai"
+    ]
+  },
+  "forensicCadence": "manual"
+}
